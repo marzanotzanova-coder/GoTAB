@@ -519,7 +519,7 @@ main.content > *:not(.go-sparkle-canvas){position:relative;z-index:1;}
           <button class="subtopic-btn sb-extra" data-i18n="spBtnExtra">Қосымша</button>
           <button class="subtopic-btn sb-task" data-i18n="spBtnTask">Тапсырма</button>
           <button class="subtopic-btn sb-test" data-i18n="spBtnTest">Тест</button>
-          <div class="stg-wrap" data-block="1"><span class="stg-val">—</span><input type="number" class="stg-input" min="1" max="100"></div>
+          <div class="stg-wrap" data-block="1"><span class="stg-val">—</span><input type="number" class="stg-input" min="1" max="10" step="1"></div>
         </div>
 
         <div class="subtopic-card">
@@ -528,7 +528,7 @@ main.content > *:not(.go-sparkle-canvas){position:relative;z-index:1;}
           <button class="subtopic-btn sb-extra" data-i18n="spBtnExtra">Қосымша</button>
           <button class="subtopic-btn sb-task" data-i18n="spBtnTask">Тапсырма</button>
           <button class="subtopic-btn sb-test" data-i18n="spBtnTest">Тест</button>
-          <div class="stg-wrap" data-block="2"><span class="stg-val">—</span><input type="number" class="stg-input" min="1" max="100"></div>
+          <div class="stg-wrap" data-block="2"><span class="stg-val">—</span><input type="number" class="stg-input" min="1" max="10" step="1"></div>
         </div>
 
         <div class="subtopic-card">
@@ -537,7 +537,7 @@ main.content > *:not(.go-sparkle-canvas){position:relative;z-index:1;}
           <button class="subtopic-btn sb-extra" data-i18n="spBtnExtra">Қосымша</button>
           <button class="subtopic-btn sb-task" data-i18n="spBtnTask">Тапсырма</button>
           <button class="subtopic-btn sb-test" data-i18n="spBtnTest">Тест</button>
-          <div class="stg-wrap" data-block="3"><span class="stg-val">—</span><input type="number" class="stg-input" min="1" max="100"></div>
+          <div class="stg-wrap" data-block="3"><span class="stg-val">—</span><input type="number" class="stg-input" min="1" max="10" step="1"></div>
         </div>
 
         <div class="subtopic-card">
@@ -546,7 +546,7 @@ main.content > *:not(.go-sparkle-canvas){position:relative;z-index:1;}
           <button class="subtopic-btn sb-extra" data-i18n="spBtnExtra">Қосымша</button>
           <button class="subtopic-btn sb-task" data-i18n="spBtnTask">Тапсырма</button>
           <button class="subtopic-btn sb-test" data-i18n="spBtnTest">Тест</button>
-          <div class="stg-wrap" data-block="4"><span class="stg-val">—</span><input type="number" class="stg-input" min="1" max="100"></div>
+          <div class="stg-wrap" data-block="4"><span class="stg-val">—</span><input type="number" class="stg-input" min="1" max="10" step="1"></div>
         </div>
 
         <div class="subtopic-card">
@@ -555,7 +555,7 @@ main.content > *:not(.go-sparkle-canvas){position:relative;z-index:1;}
           <button class="subtopic-btn sb-extra" data-i18n="spBtnExtra">Қосымша</button>
           <button class="subtopic-btn sb-task" data-i18n="spBtnTask">Тапсырма</button>
           <button class="subtopic-btn sb-test" data-i18n="spBtnTest">Тест</button>
-          <div class="stg-wrap" data-block="5"><span class="stg-val">—</span><input type="number" class="stg-input" min="1" max="100"></div>
+          <div class="stg-wrap" data-block="5"><span class="stg-val">—</span><input type="number" class="stg-input" min="1" max="10" step="1"></div>
         </div>
 
         <div class="subtopic-card">
@@ -564,7 +564,7 @@ main.content > *:not(.go-sparkle-canvas){position:relative;z-index:1;}
           <button class="subtopic-btn sb-extra" data-i18n="spBtnExtra">Қосымша</button>
           <button class="subtopic-btn sb-task" data-i18n="spBtnTask">Тапсырма</button>
           <button class="subtopic-btn sb-test" data-i18n="spBtnTest">Тест</button>
-          <div class="stg-wrap" data-block="6"><span class="stg-val">—</span><input type="number" class="stg-input" min="1" max="100"></div>
+          <div class="stg-wrap" data-block="6"><span class="stg-val">—</span><input type="number" class="stg-input" min="1" max="10" step="1"></div>
         </div>
 
       </div>
@@ -827,7 +827,7 @@ function wireGradePickers(){
       inp.style.display="none";
       valEl.style.display="inline-block";
       const v=Number(inp.value);
-      if(!inp.value||!v||v<1||v>100) return;
+      if(!inp.value||!Number.isInteger(v)||v<1||v>10) return;
       const gv=document.getElementById("gradeSelect").value;
       const sv=document.getElementById("subjectSelect").value;
       try{
@@ -1116,10 +1116,10 @@ function wireNavButtons(){
           <div class="lcard-face lcard-back"><div class="lb-head"><span class="lb-num">Сабақ ${b}</span><button class="lb-turn" title="Артқа бұру" aria-label="Артқа бұру">↺</button></div>
             ${SECS.map(k=>`<button class="lb-btn lb-${k}" data-sec="${k}">${ICON[k]}<span>${SEC[k]}</span></button>`).join('')}
           </div>
-        </div></div>${canGrade?`<div class="lgrade" data-block="${b}"><div class="lwork"><div class="lgrade-top"><span>Оқушы тапсырмасы</span><span class="lgrade-cur lwork-count">…</span></div><div class="lwork-list"><div class="lwork-empty">Жүктелуде…</div></div></div><div class="lgrade-top"><span>Мұғалім бағасы</span><span class="lgrade-cur lgrade-val">—</span></div><div class="lgrade-row"><input type="number" min="5" max="100" step="1" inputmode="numeric" placeholder="5–100"><button type="button">Қою</button></div><div class="lgrade-msg"></div></div>`:''}</div>`;}).join('');
+        </div></div>${canGrade?`<div class="lgrade" data-block="${b}"><div class="lwork"><div class="lgrade-top"><span>Оқушы тапсырмасы</span><span class="lgrade-cur lwork-count">…</span></div><div class="lwork-list"><div class="lwork-empty">Жүктелуде…</div></div></div><div class="lgrade-top"><span>Мұғалім бағасы</span><span class="lgrade-cur lgrade-val">—</span></div><div class="lgrade-row"><input type="number" min="1" max="10" step="1" inputmode="numeric" placeholder="1–10" aria-label="Баға (1–10)"><button type="button">Қою</button></div><div class="lgrade-msg"></div></div>`:''}</div>`;}).join('');
       if(canGrade){
         fetch(`/api/progress/summary?studentId=${encodeURIComponent(effectiveStudentId)}`,{credentials:'include',cache:'no-store'}).then(r=>r.json()).then(j=>{
-          box.querySelectorAll('.lgrade').forEach(g=>{const it=j?.data?.[`10_algebra_${g.dataset.block}`];if(it&&Number(it.grade)>0){g.querySelector('.lgrade-val').textContent=Number(it.grade)+'/100';g.querySelector('.lgrade-row input').value=Number(it.grade);}});
+          box.querySelectorAll('.lgrade').forEach(g=>{const it=j?.data?.[`10_algebra_${g.dataset.block}`];if(it&&Number(it.grade)>0){g.querySelector('.lgrade-val').textContent=Number(it.grade)+(Number(it.grade)>10?'/100':'/10');g.querySelector('.lgrade-row input').value=Number(it.grade);}});
         }).catch(()=>{});
         // the student's submitted homework for each lesson (teacher view)
         box.querySelectorAll('.lgrade').forEach(async g=>{
@@ -1144,13 +1144,13 @@ function wireNavButtons(){
           const inp=g.querySelector('.lgrade-row input'), btn=g.querySelector('.lgrade-row button'), msg=g.querySelector('.lgrade-msg'), cur=g.querySelector('.lgrade-val');
           const save=async()=>{
             const v=Math.round(Number(inp.value));
-            if(!inp.value||!Number.isFinite(v)||v<5||v>100){msg.style.color='#ef4444';msg.textContent='5-тен 100-ге дейін жазыңыз';return;}
+            if(!inp.value||!Number.isInteger(v)||v<1||v>10){msg.style.color='#ef4444';msg.textContent='1-ден 10-ға дейін бүтін балл жазыңыз';return;}
             btn.disabled=true; msg.style.color='#2F6BFF'; msg.textContent='Сақталып жатыр…';
             try{
               const r=await fetch('/api/progress/set',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({studentId:effectiveStudentId,grade:10,subject:'algebra',blockNumber:Number(g.dataset.block),course:'standart',gradeValue:v})});
               const d=await r.json().catch(()=>null);
               if(!r.ok||!d?.ok)throw 0;
-              cur.textContent=v+'/100'; msg.style.color='#059669'; msg.textContent='Баға қойылды, оқушы кабинетінде көрінеді';
+              cur.textContent=v+'/10'; msg.style.color='#059669'; msg.textContent='Баға қойылды, оқушы кабинетінде көрінеді';
             }catch(e){msg.style.color='#ef4444';msg.textContent='Сақталмады, қайта көріңіз';}
             btn.disabled=false;
           };

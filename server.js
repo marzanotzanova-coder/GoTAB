@@ -1651,7 +1651,7 @@ app.post("/api/progress/set", requireAdmin, async (req, res) => {
     let gradeSet = false;
     if (gradeRaw !== undefined && gradeRaw !== null && gradeRaw !== "") {
       const g = Number(gradeRaw);
-      if (!Number.isFinite(g) || g < 0 || g > 100) {
+      if (!Number.isFinite(g) || (course === "standart" ? (!Number.isInteger(g) || g < 1 || g > 10) : (g < 0 || g > 100))) {
         return res.status(400).json({ ok: false, error: "bad_grade" });
       }
       nextGradeValue = g;
