@@ -344,6 +344,11 @@
     <div class="sectionTitle" data-i18n="uploadTitle">📦 Материал жүктеу</div>
     <div class="muted">Сабаққа видео, құжат және мұғалім пікірін қосыңыз.</div>
 
+<label for="lesson-student" style="display:block;font-weight:800;font-size:13px;color:#14213D;margin:10px 0 6px">👤 Сабақ қай оқушыға арналған?</label>
+<select id="lesson-student" style="width:100%;padding:10px;border-radius:10px;border:2px solid #2F6BFF;font-size:14px;margin-bottom:6px;">
+  <option value="">— Оқушыны таңдаңыз —</option>
+</select>
+<div class="muted" style="font-size:12px;margin-bottom:12px">Сабақ тек осы оқушының кабинетінде көрінеді. Әр оқушының сабақ нөмірі бөлек (әркімнің өз «Сабақ 1»-і болады).</div>
 <select id="topic-select" style="width:100%;padding:10px;border-radius:10px;border:1px solid #ddd;font-size:14px;margin-bottom:12px;">
   <option value="1">Сабақ 1</option>
   <option value="2">Сабақ 2</option>
@@ -678,6 +683,15 @@ function refillGradeSelectByPackage(gradeSel, pkgValue, currentGrade){
     }
 
     students.sort((a,b)=> String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
+    try{
+      const ls=document.getElementById("lesson-student");
+      if(ls){
+        const keep=ls.value||localStorage.getItem("lastLessonStudentId")||"";
+        ls.innerHTML='<option value="">— Оқушыны таңдаңыз —</option>'+students.map(st=>`<option value="${escapeHtml(st.studentId)}">${escapeHtml(st.fullName||"Оқушы")} · ${escapeHtml(st.studentId)}</option>`).join("");
+        if(keep&&students.some(st=>st.studentId===keep))ls.value=keep;
+        window.__reloadLessonTitles&&window.__reloadLessonTitles();
+      }
+    }catch(e){}
 
     students.forEach(st=>{
 
@@ -840,7 +854,7 @@ function escapeHtml(s){
     x.send(fd);
   });
   const rr = await fetch("/api/admin/register-material", { method:"POST", credentials:"include", cache:"no-store",
-    headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ grade, subject, blockNumber, type, lessonTitle, path: sj.path }) });
+    headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ grade, subject, blockNumber, type, lessonTitle, path: sj.path, studentId: document.getElementById("lesson-student")?.value || "" }) });
   const rj = await rr.json().catch(()=>null);
   if (!rr.ok || !rj?.ok) throw new Error("Материал сақталмады");
   return rj;
@@ -887,6 +901,11 @@ if(!hasFiles && !hasFeedback && !hasYoutube){
 
 const tasks = [];
 
+const lessonStudent = document.getElementById("lesson-student")?.value || "";
+if((videos.length || docs.length || youtubeUrl) && !lessonStudent){
+  alert("Сабақ қай оқушыға арналғанын таңдаңыз (жоғарыдағы «👤 Сабақ қай оқушыға арналған?»)");
+  saveBtn.disabled = false; saveBtn.textContent = oldText; return;
+}
 if((videos.length || docs.length || youtubeUrl) && !lessonTitle){
   alert("Сабақ тақырыбын жазыңыз");
   saveBtn.disabled = false; saveBtn.textContent = oldText; return;
@@ -912,7 +931,7 @@ for (const r of videoRows) {
   if (yt) {
     const rr = await fetch("/api/admin/add-video-link", {
       method: "POST", headers: { "Content-Type":"application/json" }, credentials: "include",
-      body: JSON.stringify({ course: "active", grade, subject, blockNumber, lessonTitle, url: toEmbedUrl(yt) || yt })
+      body: JSON.stringify({ course: "active", grade, subject, blockNumber, lessonTitle, url: toEmbedUrl(yt) || yt, studentId: lessonStudent })
     });
     const jj = await rr.json().catch(()=>null);
     if (!rr.ok || !jj?.ok) throw new Error("YouTube видео сақталмады");
@@ -1328,6 +1347,7 @@ document.getElementById("lt-save-btn").addEventListener("click", async function(
 
   if (!block || block < 1) { stat.style.color = "#ef4444"; stat.textContent = "Сабақ нөмірін енгізіңіз."; return; }
   if (!title)              { stat.style.color = "#ef4444"; stat.textContent = "Тақырып бос болмасын."; return; }
+  if (!document.getElementById("lesson-student")?.value) { stat.style.color = "#ef4444"; stat.textContent = "Жоғарыдан оқушыны таңдаңыз (тақырып тек соның сабағында өзгереді)."; return; }
 
   this.disabled = true;
   stat.style.color = "#6B7280"; stat.textContent = "Сақталуда…";
@@ -1335,7 +1355,7 @@ document.getElementById("lt-save-btn").addEventListener("click", async function(
     const r = await fetch("/api/admin/update-lesson-title", {
       method: "POST", credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ grade, subject, blockNumber: block, lessonTitle: title })
+      body: JSON.stringify({ grade, subject, blockNumber: block, lessonTitle: title, studentId: document.getElementById("lesson-student")?.value || "" })
     });
     const j = await r.json().catch(() => null);
     if (j?.ok) {
@@ -1467,20 +1487,20 @@ async function loadAllMaterials() {
 (function(){
   const sel=document.getElementById("topic-select"), inp=document.getElementById("lesson-title");
   if(!sel||!inp)return; let map={};
-  fetch("/api/lessons/list",{credentials:"include",cache:"no-store"}).then(r=>r.json()).then(j=>{
-    (j.lessons||[]).forEach(l=>{map[l.block]=l.title;});
-    Array.from(sel.options).forEach(o=>{if(map[o.value])o.textContent="Сабақ "+o.value+" — "+map[o.value];});
-    fill();
-  }).catch(()=>{});
+  const stSel=document.getElementById("lesson-student");
+  const listUrl=()=>"/api/lessons/list?studentId="+encodeURIComponent(stSel?.value||"_none_");
   function fill(){ if(map[sel.value]) inp.value=map[sel.value]; else if(!inp.dataset.typed) inp.value=""; }
   inp.addEventListener("input",()=>{inp.dataset.typed="1";});
   sel.addEventListener("change",()=>{inp.dataset.typed="";fill();});
   window.__reloadLessonTitles=function(){
-    fetch("/api/lessons/list",{credentials:"include",cache:"no-store"}).then(r=>r.json()).then(j=>{
+    if(!stSel||!stSel.value){map={};Array.from(sel.options).forEach(o=>{o.textContent="Сабақ "+o.value;});fill();return;}
+    fetch(listUrl(),{credentials:"include",cache:"no-store"}).then(r=>r.json()).then(j=>{
       map={}; (j.lessons||[]).forEach(l=>{map[l.block]=l.title;});
       Array.from(sel.options).forEach(o=>{o.textContent="Сабақ "+o.value+(map[o.value]?" — "+map[o.value]:"");});
+      fill();
     }).catch(()=>{});
   };
+  if(stSel)stSel.addEventListener("change",()=>{try{localStorage.setItem("lastLessonStudentId",stSel.value);}catch(e){}inp.dataset.typed="";window.__reloadLessonTitles();});
 })();
 (function(){
   const box=document.getElementById("videoRows"), add=document.getElementById("addVideoRow");

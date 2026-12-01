@@ -1009,7 +1009,7 @@ function wireNavButtons(){
   });
   async function loadLesson(block){
     if(lessonCache[block])return lessonCache[block];
-    const r=await fetch(`/api/materials?grade=10&subject=algebra&blockNumber=${block}`,{credentials:'include',cache:'no-store'});
+    const r=await fetch(`/api/materials?grade=10&subject=algebra&blockNumber=${block}${isPreview?'&studentId='+encodeURIComponent(effectiveStudentId):''}`,{credentials:'include',cache:'no-store'});
     const j=await r.json().catch(()=>({}));
     const byTime=(a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||''))||(Number(a.id||0)-Number(b.id||0));
     const arr=x=>(Array.isArray(x)?x:[]).slice().sort(byTime);
@@ -1107,7 +1107,7 @@ function wireNavButtons(){
   (async function renderLessonCards(){
     const box=document.getElementById('lessonCards'); if(!box)return;
     try{
-      const r=await fetch('/api/lessons/list',{credentials:'include',cache:'no-store'});
+      const r=await fetch('/api/lessons/list'+(isPreview?'?studentId='+encodeURIComponent(effectiveStudentId):''),{credentials:'include',cache:'no-store'});
       const j=await r.json().catch(()=>null);
       const list=(j&&Array.isArray(j.lessons))?j.lessons:[];
       const colors=['tc-purple','tc-teal','tc-amber','tc-rose','tc-sky','tc-emerald','tc-orange','tc-violet','tc-cyan','tc-fuchsia','tc-peach','tc-lime'];

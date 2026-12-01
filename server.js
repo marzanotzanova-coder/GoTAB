@@ -571,6 +571,19 @@ function safeCourse(course) {
   return c === "base" || c === "standart" || c === "premium";
 }
 
+// Lessons are personal: a material row with student_id belongs to that student only.
+function cleanStudentId(v) {
+  const s = String(v || "").trim();
+  return /^st_[A-Za-z0-9_-]{1,40}$/.test(s) ? s : "";
+}
+// PostgREST filter: rows for everyone (student_id null) plus this student's own lessons.
+function materialsStudentFilter(req) {
+  const u = req.session?.user || {};
+  const sid = u.role === "admin" ? cleanStudentId(req.query.studentId) : cleanStudentId(u.studentId);
+  if (u.role === "admin" && !String(req.query.studentId || "").trim()) return "";
+  return sid ? `&or=(student_id.is.null,student_id.eq.${sid})` : "&student_id=is.null";
+}
+
 function normalizeGrade(grade) {
   const g = Number(grade);
   return [5,6,7,8,9,10,11].includes(g) ? String(g) : "";
@@ -1002,7 +1015,8 @@ app.post("/api/admin/upload", requireAdmin, uploadAdmin.single("file"), async (r
       block,
       type: dbType,
       url: publicUrl,
-      lesson_title: lessonTitle
+      lesson_title: lessonTitle,
+      student_id: cleanStudentId(req.body.studentId) || null
     };
 
     const r = await fetch(`${SUPABASE_URL}/rest/v1/materials`, {
@@ -1302,7 +1316,7 @@ app.get("/api/materials", requireAuth, async (req, res) => {
     const { grade, subject, blockNumber } = req.query;
 
     const r1 = await fetch(
-      `${SUPABASE_URL}/rest/v1/materials?select=*&grade=eq.${encodeURIComponent(grade)}&subject=eq.${encodeURIComponent(subject)}&block=eq.${Number(blockNumber)}&order=created_at.asc,id.asc`,
+      `${SUPABASE_URL}/rest/v1/materials?select=*&grade=eq.${encodeURIComponent(grade)}&subject=eq.${encodeURIComponent(subject)}&block=eq.${Number(blockNumber)}${materialsStudentFilter(req)}&order=created_at.asc,id.asc`,
       {
         headers: {
           apikey: SUPABASE_KEY,
@@ -1396,7 +1410,7 @@ app.post("/api/admin/register-material", requireAdmin, async (req, res) => {
     if (!grade || !subject || !safeBlockNumber(block, grade, subject) || !lessonTitle || !filePath.startsWith(prefix) || filePath.includes("..")) {
       return res.status(400).json({ ok: false, error: "bad_input" });
     }
-    const row = { grade, subject, block, type, url: `${SUPABASE_URL}/storage/v1/object/public/files/${filePath}`, lesson_title: lessonTitle };
+    const row = { grade, subject, block, type, url: `${SUPABASE_URL}/storage/v1/object/public/files/${filePath}`, lesson_title: lessonTitle, student_id: cleanStudentId(req.body.studentId) || null };
     const r = await fetch(`${SUPABASE_URL}/rest/v1/materials`, {
       method: "POST",
       headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", Prefer: "return=representation" },
@@ -1415,7 +1429,7 @@ app.post("/api/admin/register-material", requireAdmin, async (req, res) => {
 app.get("/api/lessons/list", requireAuth, async (req, res) => {
   try {
     const r = await fetch(
-      `${SUPABASE_URL}/rest/v1/materials?select=block,lesson_title,created_at&grade=eq.10&subject=eq.algebra&order=block.asc,created_at.asc`,
+      `${SUPABASE_URL}/rest/v1/materials?select=block,lesson_title,created_at&grade=eq.10&subject=eq.algebra${materialsStudentFilter(req)}&order=block.asc,created_at.asc`,
       { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
     );
     const rows = await r.json().catch(() => []);
@@ -2009,7 +2023,7 @@ app.post("/api/admin/update-lesson-title", requireAdmin, async (req, res) => {
     }
 
     const r = await fetch(
-      `${SUPABASE_URL}/rest/v1/materials?grade=eq.${encodeURIComponent(grade)}&subject=eq.${encodeURIComponent(subject)}&block=eq.${blockNumber}`,
+      `${SUPABASE_URL}/rest/v1/materials?grade=eq.${encodeURIComponent(grade)}&subject=eq.${encodeURIComponent(subject)}&block=eq.${blockNumber}${cleanStudentId(req.body.studentId) ? `&student_id=eq.${cleanStudentId(req.body.studentId)}` : ""}`,
       {
         method: "PATCH",
         headers: {
@@ -2067,7 +2081,8 @@ app.post("/api/admin/add-video-link", requireAdmin, async (req, res) => {
           block: blockNumber,
           type: "video",
           url,
-          lesson_title: lessonTitle
+          lesson_title: lessonTitle,
+          student_id: cleanStudentId(req.body.studentId) || null
         }
       ])
     });
