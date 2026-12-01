@@ -2539,7 +2539,11 @@ app.get("/api/quiz/admin/get", requireAdmin, async (req, res) => {
     const ln = Number(lessonNumber);
     if (!pkg || !grade || !subject || lessonNumber == null || lessonNumber === "" || isNaN(ln)) return res.status(400).json({ ok: false, error: "bad_input" });
     const { url, key } = quizDb();
-    const gradeFilter = ln === 0 ? "" : `&grade=eq.${encodeURIComponent(grade)}`;
+    // Diagnostics are per grade: grades 5–9 have their own test; 10 and 11 share the senior one.
+    const g = Number(grade);
+    const gradeFilter = ln === 0
+      ? (Number.isInteger(g) && g >= 5 && g <= 9 ? `&grade=eq.${g}` : `&grade=in.(10,11)`)
+      : `&grade=eq.${encodeURIComponent(grade)}`;
     const r = await fetch(
       `${url}/rest/v1/quizzes?select=*&package=eq.${encodeURIComponent(pkg)}&subject=eq.${encodeURIComponent(subject)}&lesson_number=eq.${ln}${gradeFilter}&limit=1`,
       { headers: { apikey: key, Authorization: `Bearer ${key}` } }
@@ -2656,7 +2660,11 @@ app.get("/api/quiz/student", requireAuth, verifyDiagnosticAccess, requireCourseA
     const ln = Number(lessonNumber);
     if (!pkg || !grade || !subject || lessonNumber == null || isNaN(ln)) return res.status(400).json({ ok: false, error: "bad_input" });
     const { url, key } = quizDb();
-    const gradeFilter = ln === 0 ? "" : `&grade=eq.${encodeURIComponent(grade)}`;
+    // Diagnostics are per grade: grades 5–9 have their own test; 10 and 11 share the senior one.
+    const g = Number(grade);
+    const gradeFilter = ln === 0
+      ? (Number.isInteger(g) && g >= 5 && g <= 9 ? `&grade=eq.${g}` : `&grade=in.(10,11)`)
+      : `&grade=eq.${encodeURIComponent(grade)}`;
     const r = await fetch(
       `${url}/rest/v1/quizzes?select=id,lesson_number,parsed_questions&package=eq.${encodeURIComponent(pkg)}&subject=eq.${encodeURIComponent(subject)}&lesson_number=eq.${ln}${gradeFilter}&limit=1`,
       { headers: { apikey: key, Authorization: `Bearer ${key}` } }
