@@ -481,7 +481,7 @@
           <div class="dash-card-head"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg> Аналитика</div>
           <div class="kpi-grid">
             <div>
-              <div class="kpi-val" id="kpiAvg">0</div>
+              <div class="kpi-val" id="kpiAvg">0/10</div>
               <div class="kpi-lbl">Орташа баға</div>
             </div>
             <div>
@@ -1409,6 +1409,15 @@ window.pingStreakServer = pingStreakServer;
   return [5];
 }
 
+  // Keep stored grades intact; show all dashboard results on the same 10-point scale.
+  function gradeOutOfTen(item){
+    const value = Number(item?.grade ?? 0);
+    if(!Number.isFinite(value) || value <= 0) return 0;
+    const course = String(item?.course || "").toLowerCase();
+    const isHundredPoint = ["base", "baza", "premium"].includes(course) || value > 10;
+    return Math.round(Math.min(10, isHundredPoint ? value / 10 : value) * 10) / 10;
+  }
+
   async function renderKpiAndSpark(){
   const serverProg = await fetchServerProgress();
 
@@ -1418,11 +1427,11 @@ window.pingStreakServer = pingStreakServer;
 
   let sum = 0;
   gradedItems.forEach(item => {
-    sum += Number(item.grade || 0);
+    sum += gradeOutOfTen(item);
   });
 
   const cnt = gradedItems.length;
-  const avg = cnt ? Math.round(sum / cnt) : 0;
+  const avg = cnt ? Math.round(sum / cnt * 10) / 10 : 0;
 
   const allowedGrades = getAllowedGradesForDashboard();
   let totalBlocks = 0;
@@ -1448,7 +1457,7 @@ window.pingStreakServer = pingStreakServer;
   const kpiGoal = document.getElementById("kpiGoal");
   const bar = document.getElementById("progressBar");
 
-  if(kpiAvg) kpiAvg.textContent = String(avg);
+  if(kpiAvg) kpiAvg.textContent = `${avg}/10`;
   if(kpiDone) kpiDone.textContent = `${cnt}/${totalBlocks}`;
   if(kpiGoal) kpiGoal.textContent = progressPct + "%";
   if(bar) bar.style.width = progressPct + "%";
@@ -1465,7 +1474,7 @@ window.pingStreakServer = pingStreakServer;
       return (a.blockNumber || 0) - (b.blockNumber || 0);
     });
 
-  const last10 = sortedGrades.slice(-10).map(x => Number(x.grade || 0));
+  const last10 = sortedGrades.slice(-10).map(gradeOutOfTen);
   // Defer draw until layout is painted so container width is correct
   requestAnimationFrame(() => {
     drawSparkline(last10);
@@ -1481,12 +1490,12 @@ window.pingStreakServer = pingStreakServer;
 
   const progressValues = {};
   sortedGrades.forEach((x, idx) => {
-    progressValues[String(idx + 1)] = Number(x.grade || 0);
+    progressValues[String(idx + 1)] = gradeOutOfTen(x);
   });
 
   const grades = sortedGrades.map((x, idx) => ({
     lesson: idx + 1,
-    grade: Number(x.grade || 0),
+    grade: gradeOutOfTen(x),
     schoolGrade: x.schoolGrade,
     subject: x.subject,
     blockNumber: x.blockNumber
@@ -1532,21 +1541,19 @@ window.pingStreakServer = pingStreakServer;
     const drawW = W - padL - padR;
     const drawH = H - padT - padB;
 
-    const rawMin = Math.min(...values);
-    const rawMax = Math.max(...values);
-    // Clamp display range so a single flat line still shows nicely
-    const min = Math.max(0, rawMin - 5);
-    const max = Math.min(100, rawMax + 5);
-    const range = max - min || 1;
+    // A fixed scale makes the same score appear at the same height every time.
+    const min = 0;
+    const max = 10;
+    const range = max - min;
 
     const xOf = idx => padL + (idx / (values.length - 1)) * drawW;
     const yOf = v  => padT + (1 - (v - min) / range) * drawH;
 
-    // Horizontal grid lines at 25/50/75/100
+    // Horizontal grid lines on the 10-point scale
     ctx.lineWidth = 0.8;
     ctx.strokeStyle = "rgba(100,116,139,.12)";
     ctx.setLineDash([3, 4]);
-    [25, 50, 75, 100].forEach(g => {
+    [2, 4, 6, 8, 10].forEach(g => {
       if(g < min || g > max) return;
       const gy = yOf(g);
       ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(W - padR, gy); ctx.stroke();
@@ -1609,8 +1616,8 @@ window.pingStreakServer = pingStreakServer;
     }
 
     const lv = values[values.length - 1];
-    const avg2 = Math.round(values.reduce((a,b)=>a+b,0) / values.length);
-    if(hint) hint.textContent = `Соңғы баға: ${lv}/100 · Орт: ${avg2}/100`;
+    const avg2 = Math.round(values.reduce((a,b)=>a+b,0) / values.length * 10) / 10;
+    if(hint) hint.textContent = `Соңғы баға: ${lv}/10 · Орт: ${avg2}/10`;
   }
 
   // =========================================================
@@ -1795,16 +1802,16 @@ function renderTodayPlan(progressValues, activityData){
 
   rows.slice(0,6).forEach(r=>{
 
-    const g = Number(r.grade || 0);
+    const g = gradeOutOfTen(r);
 
     const title =
       `${r.schoolGrade} ${_tGr.gradeUnit} • ${r.subject} • ${_tGr.lessonLabel} ${r.blockNumber}`;
 
-    const badge = g + "/100";
+    const badge = g + "/10";
 
     let kind = "";
-    if(g >= 85) kind = "";
-    else if(g >= 60) kind = "warn";
+    if(g >= 8.5) kind = "";
+    else if(g >= 6) kind = "warn";
     else kind = "bad";
 
     box.appendChild(makeRow(
