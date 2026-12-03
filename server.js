@@ -1195,7 +1195,7 @@ app.post("/api/student/upload-url", requireStudent, requireCourseAccess, async (
     const ext = (path.extname(String(req.body.fileName || "")) || ".bin").toLowerCase().replace(/[^.a-z0-9]/g, "").slice(0, 8) || ".bin";
     const filePath = `student_uploads/${studentId}/${grade}/${subject}/block${block}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
     const r = await fetch(`${SUPABASE_URL}/storage/v1/object/upload/sign/files/${filePath}`, {
-      method: "POST", headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" }, body: "{}"
+      method: "POST", headers: { apikey: sbKey(), Authorization: `Bearer ${sbKey()}`, "Content-Type": "application/json" }, body: "{}"
     });
     const j = await r.json().catch(() => null);
     if (!r.ok || !j?.url) { console.error("student upload-url error:", j); return res.status(500).json({ ok: false, error: "sign_failed" }); }
@@ -1327,17 +1327,39 @@ app.get("/api/materials", requireAuth, async (req, res) => {
 
     const materialsData = await r1.json().catch(() => []);
 
-    const r2 = await fetch(
-      `${SUPABASE_URL}/rest/v1/student_uploads?select=*&grade=eq.${grade}&subject=eq.${subject}&block=eq.${blockNumber}`,
-      {
-        headers: {
-          apikey: SUPABASE_KEY,
-          Authorization: `Bearer ${SUPABASE_KEY}`
-        }
-      }
-    );
+    if (!r1.ok || !Array.isArray(materialsData)) {
+      return res.status(502).json({ ok: false, error: "lesson_materials_unavailable" });
+    }
 
-    const uploadsData = await r2.json().catch(() => []);
+    const viewer = req.session?.user || {};
+    const studentId = viewer.role === "admin" ? String(req.query.studentId || "").trim() : String(viewer.studentId || "").trim();
+    const ownUploads = [];
+    if (studentId) {
+      const filters = new URLSearchParams({
+        select: "url,name,student_id,created_at,status",
+        student_id: "eq." + studentId,
+        grade: "eq." + grade,
+        subject: "eq." + subject,
+        block: "eq." + Number(blockNumber),
+        order: "created_at.desc,id.desc"
+      });
+      const pageSize = 250;
+      const key = sbKey();
+      for (let offset = 0; ; ) {
+        filters.set("offset", String(offset));
+        filters.set("limit", String(pageSize));
+        const r2 = await fetch(`${SUPABASE_URL}/rest/v1/student_uploads?${filters}`,
+          { headers: { apikey: key, Authorization: `Bearer ${key}` } });
+        const page = await r2.json().catch(() => null);
+        if (!r2.ok || !Array.isArray(page)) {
+          return res.status(502).json({ ok: false, error: "homework_list_unavailable" });
+        }
+        if (!page.length) break;
+        ownUploads.push(...page);
+        offset += page.length;
+        if (page.length < pageSize) break;
+      }
+    }
 
     const videos = materialsData.filter(x => x.type === "video");
     const docs = materialsData.filter(x => x.type === "doc");
@@ -1345,8 +1367,6 @@ app.get("/api/materials", requireAuth, async (req, res) => {
     const extras = materialsData.filter(x => x.type === "extra");
     const audios = materialsData.filter(x => x.type === "audio");
 
-    const viewer = req.session?.user || {};
-    const ownUploads = viewer.role === "admin" ? uploadsData : (Array.isArray(uploadsData) ? uploadsData : []).filter(x => String(x.student_id || "") === String(viewer.studentId || ""));
     const studentUploads = ownUploads.map(x => ({
       url: x.url,
       name: x.name,
@@ -1365,12 +1385,7 @@ app.get("/api/materials", requireAuth, async (req, res) => {
     });
   } catch (e) {
     console.error("materials error:", e);
-    res.json({
-      videos: [],
-      docs: [],
-      audios: [],
-      studentUploads: []
-    });
+    res.status(502).json({ ok: false, error: "lesson_materials_unavailable" });
   }
 });
 

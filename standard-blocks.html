@@ -1007,10 +1007,11 @@ function wireNavButtons(){
     if(typeof d.info.currentTime==='number'){const ct=d.info.currentTime; if(p.last!=null&&ct>p.last&&ct-p.last<3)p.acc+=ct-p.last; p.last=ct;}
     if(watchedEnough(p.acc,p.d))markActivity('watched');
   });
-  async function loadLesson(block){
-    if(lessonCache[block])return lessonCache[block];
+  async function loadLesson(block, fresh=false){
+    if(!fresh&&lessonCache[block])return lessonCache[block];
     const r=await fetch(`/api/materials?grade=10&subject=algebra&blockNumber=${block}${isPreview?'&studentId='+encodeURIComponent(effectiveStudentId):''}`,{credentials:'include',cache:'no-store'});
-    const j=await r.json().catch(()=>({}));
+    const j=await r.json().catch(()=>null);
+    if(!r.ok||!j||!Array.isArray(j.studentUploads))throw new Error('Сабақ деректері жүктелмеді. Қайта көріңіз.');
     const byTime=(a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||''))||(Number(a.id||0)-Number(b.id||0));
     const arr=x=>(Array.isArray(x)?x:[]).slice().sort(byTime);
     const data={videos:arr(j.videos),tasks:arr(j.tasks),extras:arr(j.extras).concat(arr(j.docs)).sort(byTime),uploads:(Array.isArray(j.studentUploads)?j.studentUploads:[]).slice().sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')))};
@@ -1081,24 +1082,36 @@ function wireNavButtons(){
       btn.onclick=async()=>{
         const files=picked.slice();
         if(!files.length){st.style.color='#ef4444';st.textContent='Алдымен файл таңда.';return;}
-        const big=files.find(f=>f.size>50*1024*1024); if(big){st.style.color='#ef4444';st.textContent=`«${big.name}» 50 МБ-тан үлкен.`;return;}
         btn.disabled=true; st.style.color='#2F6BFF';
-        try{
-          for(const [n,f] of files.entries()){
+        const saved=[], failed=[];
+        for(const [n,f] of files.entries()){
+          try {
+            if(f.size===0) throw new Error('файл бос');
+            if(f.size>50*1024*1024) throw new Error('50 МБ-тан үлкен');
             st.textContent=`Жүктеліп жатыр… ${n+1}/${files.length}`;
             const sr=await fetch('/api/student/upload-url',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({grade:10,subject:'algebra',blockNumber:block,fileName:f.name})});
-            const sj=await sr.json().catch(()=>null); if(!sr.ok||!sj?.uploadUrl)throw new Error('сілтеме алынбады');
-            await new Promise((ok,bad)=>{const fd=new FormData();fd.append('cacheControl','3600');fd.append('',f);const x=new XMLHttpRequest();x.open('PUT',sj.uploadUrl);x.setRequestHeader('x-upsert','false');
+            const sj=await sr.json().catch(()=>null);
+            if(!sr.ok||!sj?.uploadUrl)throw new Error(sj?.message||'жүктеу сілтемесі алынбады');
+            await new Promise((ok,bad)=>{const fd=new FormData();fd.append('cacheControl','3600');fd.append('',f);const x=new XMLHttpRequest();x.open('PUT',sj.uploadUrl);x.setRequestHeader('x-upsert','false');x.timeout=180000;
               x.upload.onprogress=e=>{if(e.lengthComputable)st.textContent=`Жүктеліп жатыр… ${n+1}/${files.length} · ${Math.round(e.loaded/e.total*100)}%`;};
-              x.onload=()=>(x.status>=200&&x.status<300)?ok():bad(new Error('файл жүктелмеді ('+x.status+')'));x.onerror=()=>bad(new Error('интернет үзілді'));x.send(fd);});
+              x.onload=()=>(x.status>=200&&x.status<300)?ok():bad(new Error('файл жүктелмеді ('+x.status+')'));x.onerror=()=>bad(new Error('байланыс үзілді'));x.ontimeout=()=>bad(new Error('жүктеу уақыты аяқталды'));x.send(fd);});
             const rr=await fetch('/api/student/register-upload',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({grade:10,subject:'algebra',blockNumber:block,path:sj.path,name:f.name})});
-            const rj=await rr.json().catch(()=>null); if(!rr.ok||!rj?.ok)throw new Error('сақталмады');
+            const rj=await rr.json().catch(()=>null);
+            if(!rr.ok||!rj?.ok||!rj.item?.url)throw new Error(rj?.message||'файл тапсырма ретінде тіркелмеді');
             d.uploads.unshift(rj.item);
-          }
-          markActivity('uploaded');
-          st.style.color='#059669'; st.textContent='✅ Тапсырма жіберілді! Мұғалім тексереді.'; picked.length=0; showPicked();
-          document.getElementById('lvUpList').innerHTML=listHtml();
-        }catch(e){st.style.color='#ef4444';st.textContent='Қате: '+e.message+'. Қайта көр.';}
+            saved.push(f);
+            const i=picked.indexOf(f); if(i>=0)picked.splice(i,1);
+            if(document.getElementById('lvUpBtn')===btn){
+              showPicked();
+              document.getElementById('lvUpList').innerHTML=listHtml();
+            }
+          } catch(e) { failed.push(`«${f.name}»: ${e.message}`); }
+        }
+        if(saved.length) markActivity('uploaded');
+        st.style.color=failed.length?'#b45309':'#059669';
+        st.textContent=failed.length
+          ? `Жіберілді: ${saved.length}/${files.length}. Өтпеген файлдар: ${failed.join('; ')}. Қайта жіберу үшін «Жіберу» батырмасын бас.`
+          : `✅ ${saved.length} файл сақталды. Мұғалім тексереді.`;
         btn.disabled=isAdmin;
       };
     }
@@ -1124,12 +1137,17 @@ function wireNavButtons(){
           box.querySelectorAll('.lgrade').forEach(g=>{const it=j?.data?.[`10_algebra_${g.dataset.block}`];if(it&&Number(it.grade)>0){g.querySelector('.lgrade-val').textContent=Number(it.grade)+(Number(it.grade)>10?'/100':'/10');g.querySelector('.lgrade-row input').value=Number(it.grade);}});
         }).catch(()=>{});
         // the student's submitted homework for each lesson (teacher view)
-        box.querySelectorAll('.lgrade').forEach(async g=>{
+        const refreshHomework=()=>box.querySelectorAll('.lgrade').forEach(async g=>{
+          if(g.dataset.homeworkLoading==='1') return;
+          g.dataset.homeworkLoading='1';
           const listEl=g.querySelector('.lwork-list'), cnt=g.querySelector('.lwork-count');
           try{
-            const d=await loadLesson(Number(g.dataset.block));
+            const d=await loadLesson(Number(g.dataset.block),true);
             const mine=(d.uploads||[]).filter(u=>String(u.studentId||'')===String(effectiveStudentId));
+            const signature=JSON.stringify(mine.map(u=>[u.url,u.name,u.createdAt]));
             cnt.textContent=mine.length?mine.length+' файл':'жоқ';
+            if(g.dataset.homeworkSignature===signature) return;
+            g.dataset.homeworkSignature=signature;
             if(!mine.length){listEl.innerHTML='<div class="lwork-empty">Оқушы әлі тапсырма жібермеген</div>';return;}
             listEl.innerHTML='';
             mine.forEach(u=>{
@@ -1140,8 +1158,13 @@ function wireNavButtons(){
               it.addEventListener('click',e=>{e.stopPropagation();openDoc(url);});
               listEl.appendChild(it);
             });
-          }catch(e){listEl.innerHTML='<div class="lwork-empty">Жүктеу кезінде қате болды</div>';}
+          }catch(e){
+            if(!g.dataset.homeworkSignature) listEl.innerHTML='<div class="lwork-empty">Файлдар тізімі жүктелмеді. Қайта тексеріледі.</div>';
+          } finally { delete g.dataset.homeworkLoading; }
         });
+        refreshHomework();
+        window.addEventListener('focus',refreshHomework);
+        setInterval(()=>{if(document.visibilityState==='visible')refreshHomework();},20000);
         box.querySelectorAll('.lgrade').forEach(g=>{
           const inp=g.querySelector('.lgrade-row input'), btn=g.querySelector('.lgrade-row button'), msg=g.querySelector('.lgrade-msg'), cur=g.querySelector('.lgrade-val');
           const save=async()=>{
