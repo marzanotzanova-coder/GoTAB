@@ -204,7 +204,10 @@ app.get(["/standard-blocks.html", "/standard-blocks"], (req,res,next)=>{
   next();
 }, requireCourseAccess, (req,res)=>sendFresh(res,"standard-blocks.html"));
 
-app.get("/diagnostic.html", requireAuth, (req,res)=>sendFresh(res,"standard-blocks.html"));
+app.get("/diagnostic.html", requireAuth, (req,res)=>{
+  if(req.session.user.role!=="admin" && !diagnosticForStudent(req.session.user.studentId)) return res.redirect("/dashboard.html");
+  return sendFresh(res,"standard-blocks.html");
+});
 
 app.use(express.static(__dirname, {
   lastModified: false,
@@ -251,15 +254,35 @@ async function requireCourseAccess(req,res,next){
   }catch(e){return res.status(503).json({ok:false,error:"access_check_failed",message:"Қолжетімділікті тексеру мүмкін болмады. Кейінірек қайталаңыз."});}
 }
 
-// A separate entitlement for authenticated diagnostics only. No course package is granted.
+// Diagnostics require an explicit assignment, independently of course access.
+// Keep new registrations unassigned until the teacher identifies the student.
+function diagnosticForStudent(studentId){
+  if(String(studentId||"") === "st_30994564") return {quizId:22,grade:10,package:"active",subject:"algebra"};
+  return null;
+}
+
+app.get("/api/quiz/assignment", requireAuth, (req,res)=>{
+  res.setHeader("Cache-Control","no-store");
+  const user=req.session.user;
+  const preview=user.role==="admin" ? String(req.query.studentId||"") : "";
+  const assignment=diagnosticForStudent(preview||user.studentId);
+  return res.json({ok:true,assignment,canBrowse:user.role==="admin"&&!preview});
+});
+
 async function verifyDiagnosticAccess(req,res,next){
   const user=req.session?.user;
   if(!user)return res.status(401).json({ok:false,error:"unauthorized"});
   if(user.role==="admin")return next();
   const sid=String(user.studentId||"").trim();
   if(!sid)return res.status(403).json({ok:false,error:"missing_student_id"});
+  const assigned=diagnosticForStudent(sid);
+  const denied=()=>res.status(403).json({ok:false,error:"diagnostic_not_assigned",message:"Бұл диагностикалық тест сізге әлі ашылмаған."});
   if(req.path==="/api/quiz/student"){
-    if(String(req.query.lessonNumber)!=="0")return next();
+    if(Number(req.query.lessonNumber)!==0)return next();
+    const grade=Number(req.query.grade);
+    if(!assigned || req.query.package!==assigned.package || req.query.subject!==assigned.subject ||
+      !(grade===assigned.grade || (assigned.grade===10 && grade===11)))return denied();
+    req.assignedDiagnosticQuizId=assigned.quizId;
     req.diagnosticAccessVerified=true;return next();
   }
   try{
@@ -272,12 +295,17 @@ async function verifyDiagnosticAccess(req,res,next){
     }else{
       const id=Number(req.params.id);
       if(!Number.isSafeInteger(id)||id<=0)return res.status(400).json({ok:false,error:"bad_input"});
-      resource=`quiz_attempts?id=eq.${id}&student_id=eq.${encodeURIComponent(sid)}&lesson_number=eq.0&select=id&limit=1`;
+      resource=`quiz_attempts?id=eq.${id}&student_id=eq.${encodeURIComponent(sid)}&lesson_number=eq.0&select=id,quiz_id&limit=1`;
     }
     const response=await fetch(`${url}/rest/v1/${resource}`,{headers:{apikey:key,Authorization:`Bearer ${key}`}});
     if(!response.ok)throw Error("Diagnostic lookup failed");
     const rows=await response.json();
-    if(Array.isArray(rows)&&rows.length)req.diagnosticAccessVerified=true;
+    if(!Array.isArray(rows))throw Error("Invalid diagnostic response");
+    if(rows.length){
+      const quizId=Number(req.path==="/api/quiz/submit"?rows[0].id:rows[0].quiz_id);
+      if(!assigned || assigned.quizId!==quizId)return denied();
+      req.diagnosticAccessVerified=true;
+    }
     return next();
   }catch(e){return res.status(503).json({ok:false,error:"diagnostic_check_failed"});}
 }
@@ -2696,7 +2724,7 @@ app.get("/api/quiz/student", requireAuth, verifyDiagnosticAccess, requireCourseA
       ? (Number.isInteger(g) && g >= 5 && g <= 9 ? `&grade=eq.${g}` : `&grade=in.(10,11)`)
       : `&grade=eq.${encodeURIComponent(grade)}`;
     const r = await fetch(
-      `${url}/rest/v1/quizzes?select=id,lesson_number,parsed_questions&package=eq.${encodeURIComponent(pkg)}&subject=eq.${encodeURIComponent(subject)}&lesson_number=eq.${ln}${gradeFilter}&limit=1`,
+      `${url}/rest/v1/quizzes?select=id,lesson_number,parsed_questions&package=eq.${encodeURIComponent(pkg)}&subject=eq.${encodeURIComponent(subject)}&lesson_number=eq.${ln}${gradeFilter}${req.assignedDiagnosticQuizId ? `&id=eq.${req.assignedDiagnosticQuizId}` : ""}&limit=1`,
       { headers: { apikey: key, Authorization: `Bearer ${key}` } }
     );
     const rows = await r.json().catch(() => []);

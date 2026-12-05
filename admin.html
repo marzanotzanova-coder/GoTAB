@@ -500,6 +500,11 @@
 
       <!-- Quiz creation form -->
       <div class="quiz-section-title">📋 Сынақты қосу / өңдеу</div>
+      <label for="qzGrade">Диагностикалық тесттің сыныбы</label>
+      <select id="qzGrade" style="display:block;margin:8px 0 12px;padding:10px;border-radius:12px;border:1px solid #dae4ff">
+        <option value="7">7-сынып</option><option value="8">8-сынып</option><option value="10" selected>10–11-сынып</option>
+      </select>
+      <p class="muted">Диагностикалық тест оқушыға жеке рұқсат берілгенде ғана көрінеді.</p>
       <input type="number" id="qzLesson" min="0" max="100" placeholder="Сабақ № (0 = диагностика, 1, 2… = сабақ тесті)" style="padding:12px 14px;border-radius:14px;border:1.5px solid rgba(47,107,255,.14);font-size:14px;background:rgba(255,255,255,.9);color:#14213D;outline:none;width:100%;margin-bottom:8px;box-sizing:border-box;">
 
       <div class="muted" style="margin-bottom:4px">Сынақ мәтінін қойыңыз: <span style="color:#2F6BFF;font-weight:700">(Ctrl+Enter — сақтау)</span></div>
@@ -1109,7 +1114,7 @@ function previewQuiz() {
 }
 
 async function saveQuiz() {
-  const grade      = 10;
+  const grade = Number(document.getElementById("qzLesson").value)===0 ? Number(document.getElementById("qzGrade").value) : 10;
   const subject    = "algebra";
   const lessonNumber = document.getElementById("qzLesson").value;
   const rawText    = document.getElementById("qzText").value.trim();
@@ -1164,7 +1169,7 @@ async function loadQuizList() {
     const quizzes = j?.quizzes || [];
     if (!quizzes.length) { box.innerHTML = "<div class='muted'>Сынақтар жоқ.</div>"; return; }
     box.innerHTML = quizzes.map(q => {
-      const label = q.lesson_number === 0 ? `Диагностикалық тест` : `Сабақ ${q.lesson_number}`;
+      const label = q.lesson_number === 0 ? `Диагностикалық тест · ${Number(q.grade)===10||Number(q.grade)===11?"10–11":Number(q.grade)}-сынып` : `Сабақ ${q.lesson_number}`;
       const pkg = escapeHtmlQ(q.package), subj = escapeHtmlQ(q.subject);
       return `
         <div class="quiz-row">
@@ -1226,6 +1231,7 @@ async function loadQuizForEdit(id, pkg, grade, subject, lessonNumber) {
     const r = await fetch(`/api/quiz/admin/get?package=${encodeURIComponent(pkg)}&grade=${encodeURIComponent(grade)}&subject=${encodeURIComponent(subject)}&lessonNumber=${lessonNumber}`, { credentials: "include" });
     const j = await r.json().catch(() => null);
     if (!j?.quiz) return;
+    document.getElementById("qzGrade").value = String(Number(j.quiz.grade)===11?10:j.quiz.grade);
     document.getElementById("qzLesson").value     = lessonNumber;
     document.getElementById("qzText").value       = j.quiz.raw_text || "";
     document.getElementById("qzStatus").textContent = "";
