@@ -606,7 +606,7 @@ main.content > *:not(.go-sparkle-canvas){position:relative;z-index:1;}
   <div id="aiError" style="display:none"><div class="ai-error-msg" id="aiErrorText" data-i18n="aiModalError">Қате болды. Қайта көріңіз.</div><button class="ai-prompt-btn secondary" id="aiBack2" data-i18n="aiBackBtn">← Артқа</button></div>
 </div></div>
 
-<select id="gradeSelect" style="display:none"><option value="7">7</option><option value="10">10</option><option value="11">11</option></select>
+<select id="gradeSelect" style="display:none"><option value="7">7</option><option value="8">8</option><option value="10">10</option><option value="11">11</option></select>
 <select id="subjectSelect" style="display:none"><option value="algebra">algebra</option><option value="geometry">geometry</option></select>
 
 <div id="diagPickModal" style="display:none;position:fixed;inset:0;z-index:10050;background:rgba(15,23,42,.55);align-items:center;justify-content:center">
@@ -615,6 +615,7 @@ main.content > *:not(.go-sparkle-canvas){position:relative;z-index:1;}
     <div style="font-size:13px;color:#6B7280;margin-bottom:28px;">Қай сыныпта оқисыз? Диагностикалық тест сыныбыңызға қарай ашылады</div>
     <div style="display:flex;gap:14px;justify-content:center;margin-bottom:18px;">
       <button onclick="startDiag('7')" style="flex:1;padding:16px;background:#2F6BFF;color:#fff;border:none;border-radius:12px;font-size:17px;font-weight:800;cursor:pointer;transition:.15s" onmouseover="this.style.background='#1a55e8'" onmouseout="this.style.background='#2F6BFF'">7</button>
+      <button onclick="startDiag('8')" style="flex:1;padding:16px;background:#2F6BFF;color:#fff;border:none;border-radius:12px;font-size:17px;font-weight:800;cursor:pointer;transition:.15s" onmouseover="this.style.background='#1a55e8'" onmouseout="this.style.background='#2F6BFF'">8</button>
       <button onclick="startDiag('10')" style="flex:1;padding:16px;background:#2F6BFF;color:#fff;border:none;border-radius:12px;font-size:17px;font-weight:800;cursor:pointer;transition:.15s" onmouseover="this.style.background='#1a55e8'" onmouseout="this.style.background='#2F6BFF'">10</button>
       <button onclick="startDiag('11')" style="flex:1;padding:16px;background:#2F6BFF;color:#fff;border:none;border-radius:12px;font-size:17px;font-weight:800;cursor:pointer;transition:.15s" onmouseover="this.style.background='#1a55e8'" onmouseout="this.style.background='#2F6BFF'">11</button>
     </div>
@@ -819,6 +820,8 @@ async function loadDiagnosticAccess(){
   document.getElementById("diagnosticCard").style.display=(diagnosticAccess.assignment||diagnosticAccess.canBrowse)?"":"none";
 }
 window.openDiagModal=function(){
+  const previewGrade=params.get("previewGrade");
+  if(diagnosticAccess.canBrowse && ["7","8","10","11"].includes(previewGrade)){startDiag(previewGrade);return;}
   if(diagnosticAccess.assignment){startDiag(diagnosticAccess.assignment.grade);}
   else if(diagnosticAccess.canBrowse){document.getElementById("diagPickModal").style.display="flex";}
 };

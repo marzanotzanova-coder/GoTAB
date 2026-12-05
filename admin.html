@@ -1178,6 +1178,7 @@ async function loadQuizList() {
             <div class="quiz-row-meta">Жаңартылды: ${new Date(q.updated_at).toLocaleString("ru")}</div>
           </div>
           <div class="quiz-row-btns">
+            ${Number(q.lesson_number)===0?`<a class="qr-btn" href="diagnostic.html?diagnostic=1&amp;previewGrade=${Number(q.grade)}">Оқушы көрінісі</a>`:""}
             <button type="button" class="qr-btn qr-btn-edit"
               data-action="edit" data-id="${q.id}" data-pkg="${pkg}" data-grade="${q.grade}" data-subj="${subj}" data-lesson="${q.lesson_number}">✏️ Өңдеу</button>
             <button type="button" class="qr-btn qr-btn-preview"
