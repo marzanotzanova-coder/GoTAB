@@ -1290,7 +1290,32 @@ window.pingStreakServer = pingStreakServer;
 }
 
     const approvedPackages=["active","base","baza","standart","standard","premium"];
-    const accessLocked=!isAdmin&&!approvedPackages.includes(String(effectivePackage||"").toLowerCase());
+    const needsDiagnostic=!isAdmin&&String(effectivePackage||"").toLowerCase()==="pending";
+    const accessLocked=!isAdmin&&!needsDiagnostic&&!approvedPackages.includes(String(effectivePackage||"").toLowerCase());
+    const chosenGrade=Number(sessionUser?.grade||0);
+    const gradeDialog=document.getElementById("onboardingGradeDialog");
+    const goToDiagnostic=()=>{
+      if(chosenGrade>=5&&chosenGrade<=11)location.href="/diagnostic.html?diagnostic=1";
+      else if(!gradeDialog.open)gradeDialog.showModal();
+    };
+    if(needsDiagnostic){
+      const form=document.getElementById("onboardingGradeForm");
+      form.addEventListener("submit",async e=>{
+        e.preventDefault();
+        const submit=document.getElementById("onboardingGradeSubmit");
+        const status=document.getElementById("onboardingGradeStatus");
+        submit.disabled=true;status.textContent="";
+        try{
+          const grade=Number(document.getElementById("onboardingGrade").value);
+          const r=await fetch("/api/student/onboarding-grade",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({grade})});
+          if(r.status===409){location.reload();return;}
+          const j=await r.json();
+          if(!r.ok||!j.ok)throw Error("save");
+          location.href="/diagnostic.html?diagnostic=1";
+        }catch(e){status.textContent="Сынып сақталмады. Қайта көріңіз.";submit.disabled=false;}
+      });
+      if(chosenGrade<5 && !gradeDialog.open)gradeDialog.showModal();
+    }
     for(const id of ["goCourseBtn"]){
       const btn=document.getElementById(id);if(!btn)continue;
       btn.disabled=accessLocked;btn.setAttribute("aria-disabled",String(accessLocked));
@@ -1315,10 +1340,7 @@ window.pingStreakServer = pingStreakServer;
     });
     const goCourseBtn = document.getElementById("goCourseBtn");
    if(goCourseBtn) goCourseBtn.addEventListener("click", ()=>{
-  if(!isAdmin && String(effectivePackage || "").toLowerCase() === "pending"){
-    alert("Доступ әлі берілмеді. Төлемді растаған соң admin доступ береді.");
-    return;
-  }
+  if(needsDiagnostic){goToDiagnostic();return;}
 
   const base = coursePage();
   if(isPreview){
@@ -1333,10 +1355,7 @@ window.pingStreakServer = pingStreakServer;
   openCourseFromProfile.addEventListener("click", (e)=>{
     e.preventDefault();
 
-    if(!isAdmin && String(effectivePackage || "").toLowerCase() === "pending"){
-      alert("Доступ әлі берілмеді. Төлемді растаған соң admin доступ береді.");
-      return;
-    }
+    if(needsDiagnostic){goToDiagnostic();return;}
 
     const base = coursePage();
     if(isPreview){
@@ -2262,5 +2281,20 @@ setInterval(refreshChecklist, 30000);
 (function(){ function go(){ try{ GoSparkle(document.getElementById('heroCard'),{ambient:18,trail:true}); }catch(e){} }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',go); else go(); })();
 </script>
+<dialog id="onboardingGradeDialog" aria-labelledby="onboardingGradeTitle" style="width:min(400px,90vw);border:0;border-radius:20px;padding:28px;box-shadow:0 20px 75px #17396355;color:#14213d">
+  <form id="onboardingGradeForm" style="display:grid;gap:14px">
+    <h2 id="onboardingGradeTitle" style="margin:0">Қай сыныпта оқисың?</h2>
+    <p style="margin:0">Сыныбыңды таңда. Сол сыныптың диагностикалық тесті ашылады.</p>
+    <label for="onboardingGrade">Сынып</label>
+    <select id="onboardingGrade" required style="min-height:48px;padding:8px;font:inherit">
+      <option value="">Сынып таңда</option>
+      <option value="5">5-сынып</option><option value="6">6-сынып</option>
+      <option value="7">7-сынып</option><option value="8">8-сынып</option>
+      <option value="9">9-сынып</option><option value="10">10-сынып</option><option value="11">11-сынып</option>
+    </select>
+    <button id="onboardingGradeSubmit" type="submit" style="min-height:48px;border:0;border-radius:12px;color:white;background:#2457dd;font:inherit;font-weight:700">Тестке өту</button>
+    <span id="onboardingGradeStatus" role="status"></span>
+  </form>
+</dialog>
 </body>
 </html>

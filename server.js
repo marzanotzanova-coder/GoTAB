@@ -202,11 +202,26 @@ function sendFresh(res, file){
 app.get(["/standard-blocks.html", "/standard-blocks"], (req,res,next)=>{
   if(!req.session?.user)return res.redirect("/login.html");
   next();
+}, async (req,res,next)=>{
+  try{
+    if(req.session.user.role!=="admin"){
+      const profile=await diagnosticStudentProfile(req.session.user.studentId);
+      if(profile?.package==="pending") return res.redirect(profile.grade ? "/diagnostic.html?diagnostic=1" : "/dashboard.html?chooseGrade=1");
+    }
+    return next();
+  }catch(e){return res.status(503).json({ok:false,error:"access_check_failed"});}
 }, requireCourseAccess, (req,res)=>sendFresh(res,"standard-blocks.html"));
 
-app.get("/diagnostic.html", requireAuth, (req,res)=>{
-  if(req.session.user.role!=="admin" && !diagnosticForStudent(req.session.user.studentId)) return res.redirect("/dashboard.html");
-  return sendFresh(res,"standard-blocks.html");
+app.get("/diagnostic.html", requireAuth, async (req,res)=>{
+  try{
+    if(req.session.user.role!=="admin"){
+      const sid=req.session.user.studentId;
+      const profile=await diagnosticStudentProfile(sid);
+      if(!diagnosticForStudent(sid) && !profile?.grade) return res.redirect("/dashboard.html?chooseGrade=1");
+      if(!diagnosticForStudent(sid) && profile.package!=="pending") return res.redirect("/dashboard.html");
+    }
+    return sendFresh(res,"standard-blocks.html");
+  }catch(e){return res.status(503).json({ok:false,error:"diagnostic_check_failed"});}
 });
 
 app.use(express.static(__dirname, {
@@ -254,19 +269,76 @@ async function requireCourseAccess(req,res,next){
   }catch(e){return res.status(503).json({ok:false,error:"access_check_failed",message:"Қолжетімділікті тексеру мүмкін болмады. Кейінірек қайталаңыз."});}
 }
 
-// Diagnostics require an explicit assignment, independently of course access.
-// Keep new registrations unassigned until the teacher identifies the student.
+// Existing private assignment remains unchanged; pending students may take only
+// the published lesson-zero diagnostic for their own stored grade.
 function diagnosticForStudent(studentId){
   if(String(studentId||"") === "st_30994564") return {quizId:22,grade:10,package:"active",subject:"algebra"};
   return null;
 }
-
-app.get("/api/quiz/assignment", requireAuth, (req,res)=>{
+function normalizeSchoolGrade(value){
+  const grade=Number(value);
+  return Number.isInteger(grade)&&grade>=5&&grade<=11?grade:null;
+}
+async function diagnosticStudentProfile(sid){
+  if(!sid) return null;
+  const key=sbKey(), headers={apikey:key,Authorization:`Bearer ${key}`};
+  const qs=new URLSearchParams({select:"grade,package",student_id:"eq."+sid,limit:"1"});
+  const response=await fetch(`${SUPABASE_URL}/rest/v1/users?${qs}`,{headers});
+  if(!response.ok)throw Error("Student lookup failed");
+  const [row]=await response.json();
+  return row?{grade:normalizeSchoolGrade(row.grade),package:String(row.package||"pending").toLowerCase()}:null;
+}
+async function resolveStudentDiagnostic(sid,profile){
+  const assigned=diagnosticForStudent(sid);
+  if(assigned)return assigned;
+  if(!profile?.grade||profile.package!=="pending") return null;
+  const {url,key}=quizDb();
+  const qs=new URLSearchParams({
+    select:"id,grade,package,subject",package:"eq.active",subject:"eq.algebra",
+    grade:"eq."+profile.grade,lesson_number:"eq.0",order:"id.desc",limit:"1"
+  });
+  const response=await fetch(`${url}/rest/v1/quizzes?${qs}`,{headers:{apikey:key,Authorization:`Bearer ${key}`}});
+  if(!response.ok)throw Error("Diagnostic lookup failed");
+  const [quiz]=await response.json();
+  return quiz?{quizId:Number(quiz.id),grade:Number(quiz.grade),package:quiz.package,subject:quiz.subject,diagnosticOnly:true}:null;
+}
+app.post("/api/student/onboarding-grade", requireStudent, async (req,res)=>{
+  const sid=String(req.session.user.studentId||"");
+  const grade=normalizeSchoolGrade(req.body?.grade);
+  if(!sid||!grade)return res.status(400).json({ok:false,error:"bad_grade"});
+  try{
+    const profile=await diagnosticStudentProfile(sid);
+    if(!profile||profile.package!=="pending"||diagnosticForStudent(sid))
+      return res.status(403).json({ok:false,error:"student_not_pending"});
+    if(profile.grade&&profile.grade!==grade)
+      return res.status(409).json({ok:false,error:"grade_already_selected"});
+    if(!profile.grade){
+      const key=sbKey();
+      const qs=new URLSearchParams({student_id:"eq."+sid,grade:"is.null",package:"eq.pending"});
+      const updated=await fetch(`${SUPABASE_URL}/rest/v1/users?${qs}`,{
+        method:"PATCH",headers:{apikey:key,Authorization:`Bearer ${key}`,"Content-Type":"application/json",Prefer:"return=representation"},
+        body:JSON.stringify({grade})
+      });
+      if(!updated.ok)throw Error("Grade update failed");
+      const saved=await updated.json();
+      if(!saved.length)return res.status(409).json({ok:false,error:"grade_already_selected"});
+    }
+    req.session.user.grade=grade;
+    return res.json({ok:true,grade});
+  }catch(e){return res.status(503).json({ok:false,error:"grade_save_failed"});}
+});
+app.get("/api/quiz/assignment", requireAuth, async (req,res)=>{
   res.setHeader("Cache-Control","no-store");
   const user=req.session.user;
   const preview=user.role==="admin" ? String(req.query.studentId||"") : "";
-  const assignment=diagnosticForStudent(preview||user.studentId);
-  return res.json({ok:true,assignment,canBrowse:user.role==="admin"&&!preview});
+  if(user.role==="admin"&&!preview)return res.json({ok:true,assignment:null,canBrowse:true});
+  try{
+    const sid=preview||user.studentId;
+    const profile=await diagnosticStudentProfile(sid);
+    const assignment=await resolveStudentDiagnostic(sid,profile);
+    return res.json({ok:true,assignment,canBrowse:false,grade:profile?.grade??null,
+      diagnosticOnly:profile?.package==="pending"&&!diagnosticForStudent(sid)});
+  }catch(e){return res.status(503).json({ok:false,error:"diagnostic_check_failed"});}
 });
 
 async function verifyDiagnosticAccess(req,res,next){
@@ -275,14 +347,21 @@ async function verifyDiagnosticAccess(req,res,next){
   if(user.role==="admin")return next();
   const sid=String(user.studentId||"").trim();
   if(!sid)return res.status(403).json({ok:false,error:"missing_student_id"});
-  const assigned=diagnosticForStudent(sid);
+  let assigned;
+  if(req.path!=="/api/quiz/student"||Number(req.query.lessonNumber)===0){
+    try{
+      assigned=diagnosticForStudent(sid)||await resolveStudentDiagnostic(sid,await diagnosticStudentProfile(sid));
+    }catch(e){return res.status(503).json({ok:false,error:"diagnostic_check_failed"});}
+  }
   const denied=()=>res.status(403).json({ok:false,error:"diagnostic_not_assigned",message:"Бұл диагностикалық тест сізге әлі ашылмаған."});
   if(req.path==="/api/quiz/student"){
     if(Number(req.query.lessonNumber)!==0)return next();
     const grade=Number(req.query.grade);
     if(!assigned || req.query.package!==assigned.package || req.query.subject!==assigned.subject ||
-      !(grade===assigned.grade || (assigned.grade===10 && grade===11)))return denied();
+      !(grade===assigned.grade || (!assigned.diagnosticOnly && assigned.grade===10 && grade===11)))return denied();
     req.assignedDiagnosticQuizId=assigned.quizId;
+    req.assignedDiagnosticGrade=assigned.grade;
+    req.assignedDiagnosticOnly=assigned.diagnosticOnly===true;
     req.diagnosticAccessVerified=true;return next();
   }
   try{
@@ -364,7 +443,7 @@ app.get("/api/auth/me", async (req, res) => {
       role: "student",
       studentId: String(st.student_id || ""),
       package: String(st.package || "pending").toLowerCase(),
-      grade: Number(st.grade || 5),
+      grade: normalizeSchoolGrade(st.grade),
       fullName: st.full_name || "Оқушы",
       phone: st.phone || "",
       email: st.email || "",
@@ -454,7 +533,7 @@ if(!ok){
     role: "student",
     studentId: String(st.student_id || "").trim(),
     package: String(st.package || "pending").toLowerCase(),
-    grade: Number(st.grade || 5),
+    grade: normalizeSchoolGrade(st.grade),
     fullName: st.full_name || "Оқушы",
     phone: st.phone || "",
     email: st.email || "",
@@ -800,7 +879,7 @@ app.post("/api/auth/register", registerLimiter, async (req, res) => {
       role: "student",
       studentId: studentId,
       package: "pending",
-      grade: 5,
+      grade: null,
       fullName: user.full_name,
       phone: user.phone,
       email: user.email,
@@ -1339,7 +1418,7 @@ app.post("/api/avatar/upload", requireStudent, uploadAvatar.single("avatar"), as
 });
 
 // Get block materials
-app.get("/api/materials", requireAuth, async (req, res) => {
+app.get("/api/materials", requireAuth, requireCourseAccess, async (req, res) => {
   try {
     const { grade, subject, blockNumber } = req.query;
 
@@ -1469,7 +1548,7 @@ app.post("/api/admin/register-material", requireAdmin, async (req, res) => {
 });
 
 // Lesson list for the standard course page: lesson number + title only (no files)
-app.get("/api/lessons/list", requireAuth, async (req, res) => {
+app.get("/api/lessons/list", requireAuth, requireCourseAccess, async (req, res) => {
   try {
     const r = await fetch(
       `${SUPABASE_URL}/rest/v1/materials?select=block,lesson_title,created_at&grade=eq.10&subject=eq.algebra${materialsStudentFilter(req)}&order=block.asc,created_at.asc`,
@@ -2721,7 +2800,9 @@ app.get("/api/quiz/student", requireAuth, verifyDiagnosticAccess, requireCourseA
     // Diagnostics are per grade: grades 5–9 have their own test; 10 and 11 share the senior one.
     const g = Number(grade);
     const gradeFilter = ln === 0
-      ? (Number.isInteger(g) && g >= 5 && g <= 9 ? `&grade=eq.${g}` : `&grade=in.(10,11)`)
+      ? (req.assignedDiagnosticOnly || ![10,11].includes(g)
+          ? `&grade=eq.${req.assignedDiagnosticGrade || g}`
+          : `&grade=in.(10,11)`)
       : `&grade=eq.${encodeURIComponent(grade)}`;
     const r = await fetch(
       `${url}/rest/v1/quizzes?select=id,lesson_number,parsed_questions&package=eq.${encodeURIComponent(pkg)}&subject=eq.${encodeURIComponent(subject)}&lesson_number=eq.${ln}${gradeFilter}${req.assignedDiagnosticQuizId ? `&id=eq.${req.assignedDiagnosticQuizId}` : ""}&limit=1`,
