@@ -336,7 +336,15 @@ app.get("/api/quiz/assignment", requireAuth, async (req,res)=>{
     const sid=preview||user.studentId;
     const profile=await diagnosticStudentProfile(sid);
     const assignment=await resolveStudentDiagnostic(sid,profile);
-    return res.json({ok:true,assignment,canBrowse:false,grade:profile?.grade??null,
+    let attempted=false;
+    if(assignment){
+      const {url,key}=quizDb();
+      const aq=new URLSearchParams({select:"id",student_id:"eq."+sid,quiz_id:"eq."+assignment.quizId,lesson_number:"eq.0",limit:"1"});
+      const ar=await fetch(`${url}/rest/v1/quiz_attempts?${aq}`,{headers:{apikey:key,Authorization:`Bearer ${key}`}});
+      if(!ar.ok)throw Error("Attempt lookup failed");
+      attempted=(await ar.json()).length>0;
+    }
+    return res.json({ok:true,assignment,attempted,canBrowse:false,grade:profile?.grade??null,
       diagnosticOnly:profile?.package==="pending"&&!diagnosticForStudent(sid)});
   }catch(e){return res.status(503).json({ok:false,error:"diagnostic_check_failed"});}
 });

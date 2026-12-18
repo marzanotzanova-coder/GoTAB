@@ -1330,6 +1330,7 @@ window.pingStreakServer = pingStreakServer;
       const suffix=isPreview?"?studentId="+encodeURIComponent(effectiveStudentId):"";
       const r=await fetch("/api/quiz/assignment"+suffix,{credentials:"include",cache:"no-store"});
       const j=await r.json();
+      if(!isPreview&&needsDiagnostic&&r.ok&&j.ok&&j.assignment&&j.attempted===false){location.replace("/diagnostic.html?diagnostic=1");return;}
       if(goDiagnosticBtn&&r.ok&&j.ok&&(j.assignment||j.canBrowse))goDiagnosticBtn.style.display="";
     }catch(e){console.error("Diagnostic access check failed");}})();
     if(goDiagnosticBtn) goDiagnosticBtn.addEventListener("click", ()=>{
