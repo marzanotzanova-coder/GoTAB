@@ -995,7 +995,7 @@ function wireNavButtons(){
   loadSubtopicGrades();
   if(params.get("diagnostic") === "1" || location.pathname === "/diagnostic.html") openDiagModal();
 
-  try{ GoSparkle(document.querySelector('main.content'),{ambient:34,trail:true}); }catch(e){}
+  try{ GoSparkle(document.querySelector('main.content'),{ambient:34,trail:false}); }catch(e){}
   // avatar: students tap it to choose their own photo
   (function(){
     const av=document.getElementById('sideAvatar'); if(!av||isAdmin)return;
