@@ -224,17 +224,27 @@ app.get("/diagnostic.html", requireAuth, async (req,res)=>{
   }catch(e){return res.status(503).json({ok:false,error:"diagnostic_check_failed"});}
 });
 
-app.use(express.static(__dirname, {
-  lastModified: false,
-  etag: false,
-  setHeaders: (res, filePath) => {
-    if (filePath.endsWith(".html")) {
-      res.setHeader("Cache-Control", "no-store");
-    } else {
-      res.setHeader("Cache-Control", "public, max-age=600");
-    }
-  }
-}));
+// Only browser files are public. Everything else in the project folder (server.js, services/, package files, data)
+// must never be served, so root files come from an explicit list and only images/ and vendor/ are open folders.
+const PROTECTED_PAGES = new Set(["standard-blocks.html", "diagnostic.html"]);
+const PUBLIC_ROOT_FILES = new Set(fs.readdirSync(__dirname).filter(f =>
+  /^[\w-]+(\.min)?\.(html|css|js|mp4)$/.test(f) && f !== "server.js" && !PROTECTED_PAGES.has(f)));
+app.use((req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD") return next();
+  const file = req.path.slice(1);
+  if (!PUBLIC_ROOT_FILES.has(file)) return next();
+  if (file.endsWith(".html")) return sendFresh(res, file);
+  res.setHeader("Cache-Control", "public, max-age=600");
+  return res.sendFile(path.join(__dirname, file), { lastModified: false, etag: false, cacheControl: false });
+});
+for (const dir of ["images", "vendor"]) {
+  app.use("/" + dir, express.static(path.join(__dirname, dir), {
+    lastModified: false,
+    etag: false,
+    index: false,
+    setHeaders: res => res.setHeader("Cache-Control", "public, max-age=600")
+  }));
+}
 
 app.get("/", (req, res) => sendFresh(res, "index.html"));
 app.get("/mini", (req, res) => res.sendFile(path.join(__dirname, "mini.html")));
@@ -556,109 +566,6 @@ return res.status(400).json({ ok:false, error:"bad_role" });
 // Static folders for uploaded files
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 app.use("/student_uploads", express.static(path.join(__dirname, "student_uploads")));
-
-// ===================== SIMPLE JSON DB =====================
-const DATA_DIR = path.join(__dirname, "data");
-const DB_PATH = path.join(DATA_DIR, "db.json");
-console.log("CWD =", process.cwd());
-console.log("DB_PATH =", DB_PATH);
-
-function ensureDir(dir) {
-  fs.mkdirSync(dir, { recursive: true });
-}
-
-function defaultDB() {
-  return {
-    users: [], // {studentId, fullName, phone, email, passwordHash, package, grade, avatar}
-
-    materials: {
-      "5": { math: {} },
-      "6": { math: {} },
-      "7": { algebra: {}, geometry: {} },
-      "8": { algebra: {}, geometry: {} },
-      "9": { algebra: {}, geometry: {} },
-      "10": { algebra: {}, geometry: {} },
-      "11": { algebra: {}, geometry: {} }
-    },
-
-    progress: {}, // progress[studentId][grade][subject][block] = {grade,status,feedbackText,feedbackFileUrl,updatedAt}
-    notifications: {}, // notifications[studentId] = [{id,type,text,createdAt,read}]
-    streak: {} // streak[studentId] = { lastVisitDate, current, best, totalLogins }
-  };
-}
-
-function ensureDB() {
-  ensureDir(DATA_DIR);
-  if (!fs.existsSync(DB_PATH)) {
-    fs.writeFileSync(DB_PATH, JSON.stringify(defaultDB(), null, 2), "utf-8");
-  }
-}
-
-function readDB() {
-  ensureDB();
-  try {
-    const raw = fs.readFileSync(DB_PATH, "utf-8");
-    const db = JSON.parse(raw || "{}");
-
-   if (!db.users) db.users = [];
-
-if (!db.materials) {
-  db.materials = {
-    "5": { math: {} },
-    "6": { math: {} },
-    "7": { algebra: {}, geometry: {} },
-    "8": { algebra: {}, geometry: {} },
-    "9": { algebra: {}, geometry: {} },
-    "10": { algebra: {}, geometry: {} },
-    "11": { algebra: {}, geometry: {} }
-  };
-}
-
-for (const g of ["5","6","7","8","9","10","11"]) {
-  if (!db.materials[g]) db.materials[g] = {};
-}
-
-if (!db.materials["5"].math) db.materials["5"].math = {};
-if (!db.materials["6"].math) db.materials["6"].math = {};
-
-for (const g of ["7","8","9","10","11"]) {
-  if (!db.materials[g].algebra) db.materials[g].algebra = {};
-  if (!db.materials[g].geometry) db.materials[g].geometry = {};
-}
-
-if (!db.progress) db.progress = {};
-if (!db.notifications) db.notifications = {};
-if (!db.streak) db.streak = {};
-    // ✅ MIGRATION: old db.students -> db.users
-if (Array.isArray(db.students) && db.students.length > 0) {
-  const existing = new Set(db.users.map(u => String(u.studentId || "")));
-
-  for (const st of db.students) {
-    const sid = String(st.studentId || "");
-    if (!sid) continue;
-
-    if (!existing.has(sid)) {
-      db.users.push(st);
-      existing.add(sid);
-    }
-  }
-}
-
-    return db;
-  } catch (e) {
-    console.error("DB parse error:", e);
-    return defaultDB();
-  }
-}
-
-function writeDB(db) {
-  try {
-    ensureDB();
-    fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2), "utf-8");
-  } catch (e) {
-    console.warn("writeDB skipped (read-only fs):", e.code);
-  }
-}
 
 function nowISO(){
   return new Date().toLocaleString("sv-SE", { timeZone: "Asia/Almaty" });
@@ -1289,9 +1196,7 @@ if (!progSaveRes.ok) {
   throw new Error("server_error");
 }
 
-const db = readDB();
 await pushNotif(studentId, "upload", `Сабақ ${block}: тапсырма жүктелді ✅`);
-writeDB(db);
   try {
     await fetch(`${SUPABASE_URL}/rest/v1/notifications`, {
       method: "POST",
@@ -1754,7 +1659,7 @@ app.post("/api/progress/set", requireAdmin, async (req, res) => {
 
     let course = String(body.course || body.package || "").toLowerCase().trim();
     if (course === "baza") course = "base";
-    if (course === "standard") course = "standart";
+    if (course === "standard" || course === "active") course = "standart";
 
     const gradeRaw = body.gradeValue;
     const statusRaw = body.status;
@@ -1860,8 +1765,6 @@ app.post("/api/progress/set", requireAdmin, async (req, res) => {
       return res.status(500).json({ ok: false, error: "server_error" });
     }
 
-    const db = readDB();
-
     const oldGrade = Number(prev?.grade_value ?? 0);
     const newGrade = Number(nextGradeValue ?? 0);
 
@@ -1884,7 +1787,6 @@ if (Number.isFinite(newGrade) && newGrade > 0 && newGrade !== oldGrade) {
   );
 }
 
-    writeDB(db);
     return res.json({ ok: true });
   } catch (e) {
     console.error("progress/set error:", e);
@@ -1916,12 +1818,12 @@ function calcStreakFromDays(days, todayStr){
 }
 
 // POST /api/streak/ping  { studentId, dayKey: "YYYY-MM-DD" }
-app.post("/api/streak/ping", async (req,res)=>{
+app.post("/api/streak/ping", requireStudent, async (req,res)=>{
   try{
-    const studentId = String(req.body?.studentId || "").trim();
+    const studentId = String(req.session.user.studentId || "").trim(); // only your own streak
     const dayKey = String(req.body?.dayKey || "").trim();
 
-    if(!studentId || !dayKey){
+    if(!studentId || !/^\d{4}-\d{2}-\d{2}$/.test(dayKey)){
       return res.status(400).json({ ok:false, error:"bad_input" });
     }
 
@@ -2006,12 +1908,13 @@ app.post("/api/streak/ping", async (req,res)=>{
 });
 
 // GET /api/streak/get?studentId=...&dayKey=YYYY-MM-DD
-app.get("/api/streak/get", async (req,res)=>{
+app.get("/api/streak/get", requireAuth, async (req,res)=>{
   try{
-    const studentId = String(req.query?.studentId || "").trim();
+    const user = req.session.user;
+    const studentId = String((user.role === "admin" ? req.query?.studentId : user.studentId) || "").trim();
     const dayKey = String(req.query?.dayKey || "").trim();
 
-    if(!studentId || !dayKey){
+    if(!studentId || !/^\d{4}-\d{2}-\d{2}$/.test(dayKey)){
       return res.status(400).json({ ok:false, error:"bad_input" });
     }
 
@@ -2684,11 +2587,8 @@ app.get("/api/quiz/admin/get", requireAdmin, async (req, res) => {
     const ln = Number(lessonNumber);
     if (!pkg || !grade || !subject || lessonNumber == null || lessonNumber === "" || isNaN(ln)) return res.status(400).json({ ok: false, error: "bad_input" });
     const { url, key } = quizDb();
-    // Diagnostics are per grade: grades 5–9 have their own test; 10 and 11 share the senior one.
-    const g = Number(grade);
-    const gradeFilter = ln === 0
-      ? (Number.isInteger(g) && g >= 5 && g <= 9 ? `&grade=eq.${g}` : `&grade=in.(10,11)`)
-      : `&grade=eq.${encodeURIComponent(grade)}`;
+    // Every grade 5–11 has its own diagnostic, so the grade is always matched exactly.
+    const gradeFilter = `&grade=eq.${encodeURIComponent(grade)}`;
     const r = await fetch(
       `${url}/rest/v1/quizzes?select=*&package=eq.${encodeURIComponent(pkg)}&subject=eq.${encodeURIComponent(subject)}&lesson_number=eq.${ln}${gradeFilter}&limit=1`,
       { headers: { apikey: key, Authorization: `Bearer ${key}` } }
@@ -2805,13 +2705,8 @@ app.get("/api/quiz/student", requireAuth, verifyDiagnosticAccess, requireCourseA
     const ln = Number(lessonNumber);
     if (!pkg || !grade || !subject || lessonNumber == null || isNaN(ln)) return res.status(400).json({ ok: false, error: "bad_input" });
     const { url, key } = quizDb();
-    // Diagnostics are per grade: grades 5–9 have their own test; 10 and 11 share the senior one.
-    const g = Number(grade);
-    const gradeFilter = ln === 0
-      ? (req.assignedDiagnosticOnly || ![10,11].includes(g)
-          ? `&grade=eq.${req.assignedDiagnosticGrade || g}`
-          : `&grade=in.(10,11)`)
-      : `&grade=eq.${encodeURIComponent(grade)}`;
+    // Every grade 5–11 has its own diagnostic. An assigned diagnostic is found by its own id instead.
+    const gradeFilter = req.assignedDiagnosticQuizId ? "" : `&grade=eq.${encodeURIComponent(grade)}`;
     const r = await fetch(
       `${url}/rest/v1/quizzes?select=id,lesson_number,parsed_questions&package=eq.${encodeURIComponent(pkg)}&subject=eq.${encodeURIComponent(subject)}&lesson_number=eq.${ln}${gradeFilter}${req.assignedDiagnosticQuizId ? `&id=eq.${req.assignedDiagnosticQuizId}` : ""}&limit=1`,
       { headers: { apikey: key, Authorization: `Bearer ${key}` } }

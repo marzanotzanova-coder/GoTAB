@@ -286,7 +286,7 @@
 <script defer src="attempt-pdf.js"></script>
 <link rel="stylesheet" href="student-theme.css?v=20261028">
 <link rel="stylesheet" href="admin-theme.css?v=20261120">
-<script src="admin-ui.js?v=20261028" defer></script>
+<script src="admin-ui.js?v=20261222" defer></script>
 </head>
 <body class="admin-page">
 
@@ -578,7 +578,8 @@
 </div>
 
 <script src="nav.js?v=20261120"></script>
-<script src="lang.js?v=20261120"></script>
+<script src="lang.js?v=20261222"></script>
+<script src="admin-ru.js?v=20261222"></script>
 <script>
 
  (async ()=>{
@@ -880,7 +881,6 @@ const lessonTitle = String(lessonTitleInput?.value || "").trim();
 
 
   const feedbackText = String(feedbackInput?.value || "").trim();
-  const sid = localStorage.getItem("lastPreviewStudentId") || "";
 
 const videos = videoRows.flatMap(r => Array.from(r.querySelector(".vr-file").files || []));
 const filesOf = id => Array.from(document.querySelectorAll("#" + id + " .fr-file")).flatMap(i => Array.from(i.files || []));
@@ -898,35 +898,34 @@ if(!hasFiles && !hasFeedback && !hasYoutube){
   return;
 }
 
-  saveBtn.disabled = true;
-  const oldText = saveBtn.textContent;
-  saveBtn.textContent = "Жүктеліп жатыр...";
-
-  try{
-
-const tasks = [];
-
 const lessonStudent = document.getElementById("lesson-student")?.value || "";
-if((videos.length || docs.length || youtubeUrl) && !lessonStudent){
-  alert("Сабақ қай оқушыға арналғанын таңдаңыз (жоғарыдағы «👤 Сабақ қай оқушыға арналған?»)");
-  saveBtn.disabled = false; saveBtn.textContent = oldText; return;
+if(!lessonStudent){
+  alert("Жоғарыдан оқушыны таңдаңыз («👤 Сабақ қай оқушыға арналған?»)");
+  return;
 }
-if((videos.length || docs.length || youtubeUrl) && !lessonTitle){
+if(hasFiles && !lessonTitle){
   alert("Сабақ тақырыбын жазыңыз");
-  saveBtn.disabled = false; saveBtn.textContent = oldText; return;
+  return;
 }
 const bigFile = [...videos, ...docs].find(f => f.size > MAX_FILE_MB * 1024 * 1024);
 if (bigFile) {
   alert(`«${bigFile.name}» ${(bigFile.size/1048576).toFixed(0)} МБ. Бір файл ${MAX_FILE_MB} МБ-тан аспауы керек — бұл видеоны YouTube сілтемесімен қосыңыз.`);
-  saveBtn.disabled = false; saveBtn.textContent = oldText; return;
+  return;
 }
 for (const r of videoRows) {
   const yt = r.querySelector(".vr-yt").value.trim();
   if (yt && !extractYouTubeId(yt)) {
     alert("YouTube сілтемесі жарамсыз: " + yt);
-    saveBtn.disabled = false; saveBtn.textContent = oldText; return;
+    return;
   }
 }
+
+  const oldHtml = saveBtn.innerHTML;
+  saveBtn.disabled = true;
+  saveBtn.textContent = "Жүктеліп жатыр...";
+
+  try{
+
 // videos are saved one by one in the order of the rows, so the lesson shows them in this order
 for (const r of videoRows) {
   for (const f of Array.from(r.querySelector(".vr-file").files || [])) {
@@ -949,47 +948,34 @@ for (const [kind, list] of [["task", taskFiles], ["extra", extraFiles]]) {
   }
 }
 
-    await Promise.all(tasks);
+    // files are in: clear them now, so a retry after a feedback error does not upload them twice
+    if (hasFiles) {
+      if (window.__resetVideoRows) window.__resetVideoRows();
+      if (window.__reloadLessonTitles) window.__reloadLessonTitles();
+    }
 
     if(hasFeedback){
-
-      if(!sid){
-        alert("Алдымен оқушыны таңда!");
-        return;
-      }
-
       const fr = await fetch("/api/progress/set", {
-  method: "POST",
-  headers: { "Content-Type":"application/json" },
-  credentials: "include",
-  cache: "no-store",
-  body: JSON.stringify({
-    studentId: sid,
-    course: "active",
-    grade: grade,
-    subject: subject,
-    blockNumber: blockNumber,
-    feedbackText: feedbackText
-  })
-});
-
-      if(!fr.ok){
-        alert("Фидбэк сақтау қатесі");
-      }
-
+        method: "POST",
+        headers: { "Content-Type":"application/json" },
+        credentials: "include",
+        cache: "no-store",
+        body: JSON.stringify({ studentId: lessonStudent, course: "standart", grade, subject, blockNumber, feedbackText })
+      });
+      const fj = await fr.json().catch(()=>null);
+      if(!fr.ok || !fj?.ok) throw new Error(hasFiles ? "Файлдар жүктелді, бірақ мұғалім пікірі сақталмады" : "Мұғалім пікірі сақталмады");
+      feedbackInput.value = "";
     }
 
     alert("Сәтті жүктелді!");
-    if (window.__resetVideoRows) window.__resetVideoRows();
-    if (window.__reloadLessonTitles) window.__reloadLessonTitles();
 
   }catch(e){
     console.error(e);
-   alert("Қате: " + (e?.message || "upload error"));
+    alert("Қате: " + (e?.message || "upload error"));
+  }finally{
+    saveBtn.disabled = false;
+    saveBtn.innerHTML = oldHtml;
   }
-
-  saveBtn.disabled = false;
-  saveBtn.textContent = oldText;
 
 });
 
@@ -1169,7 +1155,7 @@ async function loadQuizList() {
     const quizzes = j?.quizzes || [];
     if (!quizzes.length) { box.innerHTML = "<div class='muted'>Сынақтар жоқ.</div>"; return; }
     box.innerHTML = quizzes.map(q => {
-      const label = q.lesson_number === 0 ? `Диагностикалық тест · ${Number(q.grade)===10||Number(q.grade)===11?"10–11":Number(q.grade)}-сынып` : `Сабақ ${q.lesson_number}`;
+      const label = q.lesson_number === 0 ? `Диагностикалық тест · ${Number(q.grade)}-сынып` : `Сабақ ${q.lesson_number}`;
       const pkg = escapeHtmlQ(q.package), subj = escapeHtmlQ(q.subject);
       return `
         <div class="quiz-row">
@@ -1232,7 +1218,7 @@ async function loadQuizForEdit(id, pkg, grade, subject, lessonNumber) {
     const r = await fetch(`/api/quiz/admin/get?package=${encodeURIComponent(pkg)}&grade=${encodeURIComponent(grade)}&subject=${encodeURIComponent(subject)}&lessonNumber=${lessonNumber}`, { credentials: "include" });
     const j = await r.json().catch(() => null);
     if (!j?.quiz) return;
-    document.getElementById("qzGrade").value = String(Number(j.quiz.grade)===11?10:j.quiz.grade);
+    document.getElementById("qzGrade").value = String(j.quiz.grade);
     document.getElementById("qzLesson").value     = lessonNumber;
     document.getElementById("qzText").value       = j.quiz.raw_text || "";
     document.getElementById("qzStatus").textContent = "";
@@ -1266,7 +1252,7 @@ async function loadAttempts() {
           <div>
             <div class="attempt-name">${escapeHtmlQ(a.student_name || a.student_id)}</div>
             <div class="attempt-meta">${a.lesson_number === 0 ? "Диагностикалық тест" : "Сабақ " + a.lesson_number} · ${new Date(a.created_at).toLocaleDateString("ru")}</div>
-            ${weak.length ? `<div class="attempt-topics">⚠️ Әлсіз: ${weak.join(", ")}</div>` : ""}
+            ${weak.length ? `<div class="attempt-topics">⚠️ Әлсіз: ${escapeHtmlQ(weak.join(", "))}</div>` : ""}
           </div>
           <div class="attempt-score">${a.correct_count}/${a.total_count}<br><span style="font-size:12px;color:#6B7280;">${a.percentage}%</span></div>
         </div>
@@ -1303,7 +1289,7 @@ async function openAttemptModal(id) {
     const a = j?.attempt;
     if(a){currentAttemptId=id;document.getElementById("attemptPdfBtn").disabled=attemptPdfBusy;}
     if (!a) { body.innerHTML = "<div style='padding:20px;color:#ef4444'>Деректер табылмады.</div>"; return; }
-    document.getElementById("attemptModalTitle").textContent = `${a.student_name || a.student_id} · Сабақ ${a.lesson_number}`;
+    document.getElementById("attemptModalTitle").textContent = `${a.student_name || a.student_id} · ${Number(a.lesson_number) === 0 ? "Диагностикалық тест" : "Сабақ " + a.lesson_number}`;
 
     const topicRows = Object.entries(a.topic_breakdown || {}).map(([topic, d]) => `
       <div class="attempt-topic-row">

@@ -5,3 +5,4 @@ student_uploads/
 .DS_Store
 .vercel
 .env*
+data/
