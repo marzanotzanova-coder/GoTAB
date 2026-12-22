@@ -1,0 +1,18 @@
+/* Winter greeting card: pale winter sky, snowdrifts, a snowman and falling snow. To end the season remove this file's
+   <link> and the .hero-drift / .hero-snowman / .hero-snow blocks from dashboard.html. */
+.student-dashboard .hero{background:linear-gradient(180deg,#cfe2fd 0%,#e0edff 46%,#eff6ff 100%)!important;border-color:#cfe0f8!important;gap:14px}
+.student-dashboard .hero-text{z-index:3;flex:1 1 300px}
+.student-dashboard .hero-text>div[style]{color:#4b6080!important}
+.student-dashboard .hero-snow{z-index:0}.student-dashboard .hero-snow--front{z-index:2}
+.student-dashboard .hero-drift{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:74px;z-index:0;pointer-events:none}
+.student-dashboard .hero-snowman{position:relative;z-index:1;flex:0 0 172px;width:172px;align-self:flex-end;margin:-16px 10px -22px 0;pointer-events:none}
+.student-dashboard .hero-snowman svg{display:block;width:100%;height:auto;overflow:visible}
+.student-dashboard .hero-graphs .graph-grid{stroke:#c3d6f0}.student-dashboard .hero-graphs .axis-label{fill:#6f89ad}
+.sm-wave{transform-box:view-box;transform-origin:150px 128px;animation:sm-wave 5s ease-in-out infinite}
+.sm-tail{transform-box:view-box;transform-origin:88px 108px;animation:sm-tail 4s ease-in-out infinite}
+@keyframes sm-wave{0%,48%,100%{transform:rotate(0)}56%,72%{transform:rotate(-13deg)}64%,80%{transform:rotate(5deg)}}
+@keyframes sm-tail{0%,100%{transform:rotate(0)}50%{transform:rotate(5deg)}}
+@media(max-width:1180px){.student-dashboard .hero-snowman{flex-basis:118px;width:118px;margin-right:0}.student-dashboard .hero-graphs{width:200px;flex-basis:200px}.student-dashboard .hero-text{flex-basis:230px}}
+@media(max-width:700px){.student-dashboard .hero-text{flex:1 1 100%;max-width:100%}.student-dashboard .hero-snowman{flex-basis:112px;width:112px;margin:0 0 -14px}.student-dashboard .hero-graphs{width:180px;flex-basis:180px;margin:0}.student-dashboard .hero-drift{height:60px}}
+@media(prefers-reduced-motion:reduce){.sm-wave,.sm-tail{animation:none}}
+.student-dashboard .hero-name span{background:linear-gradient(90deg,#1f56dc,#0f86c4)!important;-webkit-background-clip:text!important;background-clip:text!important}
