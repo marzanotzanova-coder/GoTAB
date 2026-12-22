@@ -2,7 +2,7 @@
 <html lang="kk">
 <head>
   <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover"/>
   <title>GoTAB • Студент кабинеті</title>
   <style>
     :root{
@@ -342,6 +342,7 @@
 <link rel="stylesheet" href="hero-graphs.css?v=20261028">
 <link rel="stylesheet" href="growth-stairs.css?v=20261028">
 <link rel="stylesheet" href="winter-hero.css?v=20261222">
+<link rel="stylesheet" href="student-app.css?v=20261222">
 </head>
 <body class="student-dashboard">
 
@@ -349,7 +350,7 @@
 <aside class="sidebar" id="mainSidebar">
   <div class="sb-logo">
     <img src="images/logo_wordmark.png" alt="GoTAB" class="sb-logo-img">
-    <div class="sb-logo-sub">Student Dashboard</div>
+    <div class="sb-logo-sub">Оқушы кабинеті</div>
   </div>
 
   <div class="sb-profile">
@@ -365,7 +366,7 @@
     </div>
     <div class="sb-pills">
       <span class="sb-pill" id="pillPkg">Пакет: —</span>
-      <span class="sb-pill" id="pillRole">—</span>
+      <span class="sb-pill" id="pillRole" hidden></span>
     </div>
     <input type="file" id="avatarFile" accept="image/*" style="display:none;">
   </div>
@@ -433,6 +434,7 @@
         <span id="heroPkgBadge" style="display:none"></span>
         <span id="heroGradeBadge" style="display:none"></span>
         <button id="heroCourseBtn" style="display:none"></button>
+        <a class="hero-go" id="heroGo" href="standard-blocks.html" hidden><span class="hero-go-text"><span class="hero-go-kicker" id="heroGoKicker"></span><span class="hero-go-title" id="heroGoTitle"></span></span><span class="hero-go-btn"><span id="heroGoBtn"></span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
       </div>
       <div class="hero-snowman" role="img" aria-label="Көк бөрік пен шарф таққан аққала"><svg viewBox="0 0 200 250" aria-hidden="true"><defs>
 <radialGradient id="smBall" cx=".36" cy=".28" r=".82"><stop stop-color="#ffffff"/><stop offset=".55" stop-color="#f3f8ff"/><stop offset=".84" stop-color="#cfdff8"/><stop offset="1" stop-color="#b3cbf0"/></radialGradient>
@@ -482,17 +484,17 @@
             </div>
           </div>
           <div class="today-steps" id="todayChecklist"></div>
-          <div class="today-note-txt">* Барлық тапсырманы толық орындағаннан кейін ғана белгі қойыңыз.</div>
+          <div class="today-note-txt">* Орындаған соң белгі өзі қойылады.</div>
         </div>
 
         <!-- СОҢҒЫ БАҒАЛАР -->
-        <div class="card">
+        <div class="card card-grades">
           <div class="dash-card-head"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg> Соңғы бағалар</div>
           <div id="recentGrades"></div>
         </div>
 
         <!-- ХАБАРЛАМАЛАР -->
-        <div class="card">
+        <div class="card card-notif">
           <div class="dash-card-head"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg> Хабарламалар</div>
           <div class="muted" style="margin-bottom:10px;">Жаңа бағдар/файл/мақсат — осында шығады.</div>
           <div id="notifications"></div>
@@ -504,7 +506,7 @@
       <div class="col-right">
 
         <!-- АНАЛИТИКА -->
-        <div class="card">
+        <div class="card card-stats">
           <div class="dash-card-head"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg> Аналитика</div>
           <div class="kpi-grid">
             <div>
@@ -527,7 +529,7 @@
         </div>
 
         <!-- ЖЕТІСТІКТЕР -->
-        <div class="card">
+        <div class="card card-ach">
           <div class="dash-card-head"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> Жетістіктер</div>
           <div id="achievements"></div>
           <div class="teacher-fb-lbl" style="display:flex;align-items:center;gap:7px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> Мұғалім пікірі</div>
@@ -587,6 +589,12 @@
   </div>
 
 </div><!-- /main -->
+
+<nav class="app-tabbar" aria-label="GoTAB">
+  <a href="#mainSidebar" id="tabHome" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 19z"/></svg><span data-app-t="home">Кабинет</span></a>
+  <button type="button" id="tabLessons"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10a4 4 0 0 1 4 4v12H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg><span data-app-t="lessons">Сабақтар</span></button>
+  <a href="https://wa.me/77055894347" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.500a8.400 8.400 0 0 1-12.300 7.500L3 21l1.900-5.700A8.400 8.400 0 1 1 21 11.500z"/></svg><span data-app-t="help">Көмек</span></a>
+</nav>
 
 <!-- NEW UI JS -->
 <script>
@@ -808,7 +816,8 @@ renderMP(1);
 })();
 </script>
 
-<script src="lang.js?v=20261120"></script>
+<script src="lang.js?v=20261222b"></script>
+<script src="student-app.js?v=20261222"></script>
 <script>
 // shrink a photo to a small square-ish JPEG before uploading (any phone photo works, stays well under limits)
 window.goResizeImage = window.goResizeImage || function(file, max){
@@ -940,7 +949,7 @@ function renderFeedbackOnly(serverProg){
       row.innerHTML = `
         <div class="rowLeft" style="width:100%">
           <div class="rowTitle">
-            💬 ${item.schoolGrade} сынып • ${item.subject} • Сабақ ${item.blockNumber}
+            ${escapeHtml(lessonName(item))}
           </div>
           <div class="rowSub feedbackQuote">
             ${escapeHtml(item.feedbackText || "")}
@@ -1072,6 +1081,44 @@ function coursePage(){
   return "standard-blocks.html";
 }
 
+// lessons published for this student (empty while access is pending)
+let dashLessons = [];
+async function fetchLessons(){
+  if(isAdmin && !isPreview) return [];
+  try{
+    const r = await fetch("/api/lessons/list" + (isPreview ? "?studentId=" + encodeURIComponent(effectiveStudentId) : ""), {credentials:"include", cache:"no-store"});
+    const j = await r.json().catch(()=>null);
+    return r.ok && j && Array.isArray(j.lessons) ? j.lessons : [];
+  }catch(e){ return []; }
+}
+function lessonName(item){
+  const own = Number(item.schoolGrade) === 10 && item.subject === "algebra" ? dashLessons.find(l => Number(l.block) === Number(item.blockNumber)) : null;
+  return `${GoApp.t.lesson} ${item.blockNumber}` + (own && own.title ? `: ${own.title}` : "");
+}
+function subjectLine(item){
+  return `${GoApp.t.subj[item.subject] || item.subject} · ${item.schoolGrade} ${GoApp.t.grade}`;
+}
+// the main button: the next lesson, or the diagnostic test while access is pending
+function renderHeroGo(serverProg){
+  const a = document.getElementById("heroGo"), t = GoApp.t;
+  if(!a || !isStudentView) return;
+  const set = (kicker, title, btn, href) => {
+    document.getElementById("heroGoKicker").textContent = kicker;
+    document.getElementById("heroGoTitle").textContent = title;
+    document.getElementById("heroGoBtn").textContent = btn;
+    a.href = href; a.hidden = false;
+  };
+  const preview = isPreview ? effectiveStudentId : "";
+  if(getPkgLS() === "pending"){
+    if(isPreview) return;
+    a.addEventListener("click", e => { e.preventDefault(); document.getElementById("goCourseBtn").click(); });
+    set("GoTAB", t.diag, t.start, "/diagnostic.html?diagnostic=1");
+    return;
+  }
+  const s = GoApp.states(dashLessons, serverProg);
+  if(s.current) set(s.begun ? t.next : t.now, `${t.lesson} ${s.current.block}` + (s.current.title ? `: ${s.current.title}` : ""), s.begun ? t.go : t.start, GoApp.courseUrl(preview, s.current.block));
+  else set(s.total && s.passed === s.total ? t.allDone : "GoTAB", t.open, "", GoApp.courseUrl(preview));
+}
 function noEmoji(v){ return String(v==null?"":v).replace(/[\p{Extended_Pictographic}\u2600-\u27BF\uFE0F\u200D]/gu,"").replace(/\s{2,}/g," ").trim(); }
 function makeRow(title, sub, badgeText, badgeKind){
   title = noEmoji(title); sub = noEmoji(sub); badgeText = noEmoji(badgeText);
@@ -1188,8 +1235,8 @@ window.pingStreakServer = pingStreakServer;
 
   function fillProfileUI(){
     if(pillRoleEl){
-      if(isPreview) pillRoleEl.textContent = "Role: admin • preview";
-      else pillRoleEl.textContent = "Role: " + (roleLS || "—");
+      pillRoleEl.hidden = !isAdmin;
+      pillRoleEl.textContent = isPreview ? "Мұғалім көрінісі" : "Админ";
     }
     if(pillPkgEl) pillPkgEl.textContent = "Пакет: " + pkgLabel();
 
@@ -1216,7 +1263,7 @@ window.pingStreakServer = pingStreakServer;
     avatarEl.style.backgroundImage = `url('${serverAvatar}?t=${Date.now()}')`;
   }else{
     avatarEl.style.backgroundImage = "";
-    const letter = (effectiveEmail || effectivePhone || "G").trim().slice(0,1).toUpperCase();
+    const letter = ((isAdmin && !isPreview ? "Admin" : effectiveName) || effectiveEmail || "G").trim().slice(0,1).toUpperCase();
     avatarEl.textContent = letter || "G";
   }
 
@@ -1377,6 +1424,8 @@ window.pingStreakServer = pingStreakServer;
   }
 });
 
+    document.getElementById("tabLessons")?.addEventListener("click", ()=>{ if(!goCourseBtn.disabled) goCourseBtn.click(); });
+
     const openCourseFromProfile = document.getElementById("openCourseFromProfile");
    if(openCourseFromProfile){
   openCourseFromProfile.addEventListener("click", (e)=>{
@@ -1471,7 +1520,8 @@ window.pingStreakServer = pingStreakServer;
   }
 
   async function renderKpiAndSpark(){
-  const serverProg = await fetchServerProgress();
+  const [serverProg, lessons] = await Promise.all([fetchServerProgress(), fetchLessons()]);
+  dashLessons = lessons;
 
   const items = Object.values(serverProg || {});
 
@@ -1499,6 +1549,9 @@ window.pingStreakServer = pingStreakServer;
       totalBlocks += 30 + 30;
     }
   });
+
+  // progress is counted against the lessons the student really has
+  if(isStudentView && dashLessons.length) totalBlocks = Math.max(dashLessons.length, cnt);
 
   const progressPct = totalBlocks > 0
     ? Math.round((cnt / totalBlocks) * 100)
@@ -1703,6 +1756,16 @@ window.pingStreakServer = pingStreakServer;
   return "studyTopics_" + (effectiveStudentId || "unknown");
 }
 
+let planBlock = 0; // lesson the checklist opens
+function checkRow(k, label, checked){
+  const link = !isPreview && !isAdmin && planBlock;
+  const row = document.createElement(link ? "a" : "div");
+  row.className = "checkItem";
+  if(link) row.href = GoApp.courseUrl("", planBlock, {watched:"video", uploaded:"upload", tested:"test"}[k]);
+  row.innerHTML = `<input type="checkbox" ${checked ? "checked" : ""} disabled /><div style="font-weight:900">${escapeHtml(label)}</div>`;
+  return row;
+}
+
 function renderTodayPlan(progressValues, activityData){
   const plan = getPlan(progressValues);
 
@@ -1731,13 +1794,7 @@ function renderTodayPlan(progressValues, activityData){
   ];
 
   items.forEach(it=>{
-    const row = document.createElement("div");
-    row.className = "checkItem";
-    const isChecked = activityData ? !!activityData[it.k] : plan.items[it.k];
-    row.innerHTML = `
-      <input type="checkbox" ${isChecked ? "checked":""} disabled />
-      <div style="font-weight:900">${escapeHtml(it.label)}</div>
-    `;
+    const row = checkRow(it.k, it.label, activityData ? !!activityData[it.k] : plan.items[it.k]);
     checklist.appendChild(row);
   });
 
@@ -1856,19 +1913,15 @@ function renderTodayPlan(progressValues, activityData){
 
     const g = gradeOutOfTen(r);
 
-    const title =
-      `${r.schoolGrade} ${_tGr.gradeUnit} • ${r.subject} • ${_tGr.lessonLabel} ${r.blockNumber}`;
+    const title = lessonName(r);
 
     const badge = g + "/10";
 
-    let kind = "";
-    if(g >= 8.5) kind = "";
-    else if(g >= 6) kind = "warn";
-    else kind = "bad";
+    const kind = GoApp.gradeKind(g);
 
     box.appendChild(makeRow(
       title,
-      _tGr.statusGraded,
+      subjectLine(r),
       badge,
       kind
     ));
@@ -1909,18 +1962,12 @@ function renderTodayPlan(progressValues, activityData){
       return;
     }
 
-    const uploadKey = courseKey("uploadCount");
-    const uploadCount = Number(localStorage.getItem(uploadKey) || "0");
-
     const _tAch = window.goI18n[window.goLang] || window.goI18n.kk;
     const svgFire = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>';
-    const svgUpload = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>';
     const svgCal = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
     const achStreakLabel = (_tAch.achStreak||"Күндік серия").replace(/^[\p{Emoji}\s]+/u,"").trim();
-    const achTaskLabel   = (_tAch.achTask  ||"Тапсырма").replace(/^[\p{Emoji}\s]+/u,"").trim();
     const achBestLabel   = (_tAch.achBest  ||"Үздік деңгей").replace(/^[\p{Emoji}\s]+/u,"").trim();
-    achBox.appendChild(makeRowRaw(svgFire + escapeHtml(achStreakLabel), `${streak} ${_tAch.achStreakDesc||"күн қатарынан"}`, streak>=3 ? "Керемет" : "Бастау", "info"));
-    achBox.appendChild(makeRowRaw(svgUpload + escapeHtml(achTaskLabel), `${uploadCount} ${_tAch.achTaskDesc||"тапсырма"}`, uploadCount>=5 ? "Керемет" : "Жалғастыр", "info"));
+    achBox.appendChild(makeRowRaw(svgFire + escapeHtml(achStreakLabel), `${streak} ${_tAch.achStreakDesc||"күн қатарынан"}`, streak>=3 ? "Керемет" : String(streak), streak>=3 ? "good" : "neutral"));
 
     const monthlyCount = getMonthlyCompletedLessons(serverProg);
     achBox.appendChild(makeRowRaw(
@@ -2225,6 +2272,8 @@ async function init(){
   wireButtons();
 
 const { avg, progressValues, grades, serverProg } = await renderKpiAndSpark();
+renderHeroGo(serverProg);
+planBlock = getPkgLS() === "pending" ? 0 : (GoApp.states(dashLessons, serverProg).current?.block || 0);
 
 const [streakResp, activityData] = await Promise.all([
   pingStreakServer(),
@@ -2287,10 +2336,7 @@ async function refreshChecklist() {
       ];
     checklist.innerHTML = "";
     items.forEach(it => {
-      const row = document.createElement("div");
-      row.className = "checkItem";
-      const isChecked = !!activityData[it.k];
-      row.innerHTML = `<input type="checkbox" ${isChecked ? "checked" : ""} disabled /><div style="font-weight:900">${escapeHtml(it.label)}</div>`;
+      const row = checkRow(it.k, it.label, !!activityData[it.k]);
       checklist.appendChild(row);
     });
     renderTodayBadge({ items: { watched: !!activityData.watched, uploaded: !!activityData.uploaded, tested: !!activityData.tested } });

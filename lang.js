@@ -15,7 +15,7 @@ const i18n = {
     password2Ph: "Құпиясөзді қайталаңыз",
     submitBtn: "Тіркелу",
     // dashboard static
-    dashSub: "Студент Кабинеті",
+    dashSub: "Оқушы кабинеті",
     btnCourse: "📚 Курсқа өту",
     btnRefresh: "🔄 Жаңарту",
     btnLogout: "🚪 Шығу",
